@@ -628,17 +628,26 @@ $p$-value.
 \label{sec:results}
 \label{sec:r1-benchmark}
 
-This section reports the primary evidence for Bigger Bird v3: matched
-long-context evaluation on R1-Distill-Llama-8B, then the synthetic screens and
-ablations that connect earlier prototypes to the final design. Developmental
-encoder-scale IMDb / kernel experiments follow in
+% This section reports the primary evidence for Bigger Bird v3: matched
+% long-context evaluation on R1-Distill-Llama-8B, then the synthetic screens and
+% ablations that connect earlier prototypes to the final design. Developmental
+% encoder-scale IMDb / kernel experiments follow in
+% Section~\ref{sec:developmental} as the rationale and scaling scaffold behind
+% that path.
+
+
+We provide empirical validation of our Bigger Bird v3 model through long context matching with R1-Distill-Llama-8B. We also include several synthetic experiments and ablation studies to show how prototype models were developed into the final model. Developmental encoder-scale IMDb / kernel experiments follow in
 Section~\ref{sec:developmental} as the rationale and scaling scaffold behind
 that path.
 
+
 \subsection{Matched R1 long-context benchmarks}
 
-The tables below summarize the matched evaluation of Bigger Bird v3 (BB)
-against dense attention using BF16 R1-Distill-Llama-8B on a single H100 80 GB GPU (updated November 2, 2026). Both methods were evaluated on 1,178 paired examples across LongCodeQA (repository comprehension), Code.Debug (bug localization), and LongBench v2 (long-context reasoning). Accuracy was measured using first-token multiple-choice predictions (A--D), while prefill latency was measured through full-prompt forwards and decode speed through a separate 16-step CUDA-graph probe. 
+% The tables below summarize the matched evaluation of Bigger Bird v3 (BB)
+% against dense attention using BF16 R1-Distill-Llama-8B on a single H100 80 GB GPU (updated November 2, 2026). Both methods were evaluated on 1,178 paired examples across LongCodeQA (repository comprehension), Code.Debug (bug localization), and LongBench v2 (long-context reasoning). Accuracy was measured using first-token multiple-choice predictions (A--D), while prefill latency was measured through full-prompt forwards and decode speed through a separate 16-step CUDA-graph probe. 
+
+The tables compare Bigger Bird v3 (BB) and dense attention on BF16 R1-Distill-Llama-8B (Nov 2, 2026) running on one H100 80 GB GPU. Both models are evaluated on 1,178 pairs in LongCodeQA (understanding code), InfiniteBench Code.Debug (bug localization), and LongBench v2 (long context reasoning). Accuracy is obtained by predicting the first token (A--D). Latency of prefill and decoding speeds are obtained from full prompt evaluation. Speed of decoding is also determined via a further 16-step CUDA-graph probe.
+
 
 \begin{table}[ht]
   \centering
@@ -660,7 +669,9 @@ against dense attention using BF16 R1-Distill-Llama-8B on a single H100 80 GB GP
   \end{tabular}
 \end{table}
 
-The LongCodeQA 128k subset averaged approximately 88K tokens and achieved a median paired prefill ratio of $0.99\times$. Mean decode latency was nearly identical between dense attention and Bigger Bird, ranging from 10.42 to 15.33 ms/token from dense and 10.41 to 15.34 ms/token for Bigger Bird across the five benchmark subsets. Pooled accuracy was 35.3\% for dense attention (416/1178) and 34.6\% for Bigger Bird (407/1178). The paired McNemar test ($p \geq 0.683$) did not establish statistical equivalence. Prompts exceeding 130K were middle-truncated in Code.Debug (136/394) and LongBench~v2 (186/503). These accuracy measurements reflect first-token answer selection rather than successful code patching or repair. 
+% The LongCodeQA 128k subset averaged approximately 88K tokens and achieved a median paired prefill ratio of $0.99\times$. Mean decode latency was nearly identical between dense attention and Bigger Bird, ranging from 10.42 to 15.33 ms/token from dense and 10.41 to 15.34 ms/token for Bigger Bird across the five benchmark subsets. Pooled accuracy was 35.3\% for dense attention (416/1178) and 34.6\% for Bigger Bird (407/1178). The paired McNemar test ($p \geq 0.683$) did not establish statistical equivalence. Prompts exceeding 130K were middle-truncated in Code.Debug (136/394) and LongBench~v2 (186/503). These accuracy measurements reflect first-token answer selection rather than successful code patching or repair. 
+
+LongCodeQA (128k) had an average context length of 88K tokens. The pairwise prefill ratios were on average $0.99\times$. Decode latencies were similar between the different models (dense attention: 10.42-15.33 ms per token; Bigger Bird: 10.41-15.34 ms per token). Overall, accuracy was 35.3\% (416/1178) for dense attention and 34.6\% (407/1178) for Bigger Bird. Statistical equivalence could not be concluded from the pairwise McNemar test ($p \geq 0.683$). For prompts longer than 130K, truncation occurred in the middle of the prompt (Code.Debug: 136/394; LongBench~v2: 186/503). These accuracy scores indicate the model selected an answer at the first token and do not correspond to successful patching or repair.
 
 \begin{table}[ht]
   \centering
@@ -725,7 +736,13 @@ The LongCodeQA 128k subset averaged approximately 88K tokens and achieved a medi
 % The LongCodeQA test measures first-answer logits from full-prompt forwards without KV cache, rather than decoding or cache retention. Out of 50 prompts, 18 have been evaluated, yielding a median paired prefill speedup of $9.48\times$; the remaining 32 have yet to be tested. 
 
 
-No KV caching is used in the LongCodeQA experiment. Hence, we only measure first answer logit values. We do not measure 32 prompts. The median ratio of pairs in measured prompts is $9.48\times$.
+% No KV caching is used in the LongCodeQA experiment. Hence, we only measure first answer logit values. We do not measure 32 prompts. The median ratio of pairs in measured prompts is $9.48\times$.
+
+
+
+LongCodeQA evaluates the first token logit speeds in full prompts, without the use of Key-Value caching. With 50 prompts, 18 have been evaluated giving a median ratio of $9.48\times$ on paired prefill speeds. 32 prompts remain to be evaluated.
+
+As no KV cache is utilized during evaluation in LongCodeQA, only first answer logit speeds are evaluated. 32 prompts were not evaluated. The median ratio of pairs across evaluated prompts is $9.48\times$.
 
 
 \subsection{Earlier project screening experiments}
@@ -1415,7 +1432,7 @@ C_{\mathrm{BBv3}}(n) &\le
 \end{align}
 The first term accounts for queries $i \le S + W$, whose sinks and sliding window already cover their full causal prefix. The second term bounds the sparse body ($S + W < i \le n - T$), where each query attends to at most $S + W + R = 16{,}960$ keys. The third term reflects exact causal attention for the final $T = 256$ prompt queries, and the fourth bounds the cost of scoring all prefix keys against the final $Q_r = 64$ queries to select the routed indices (an overhead of less than $0.4\%$ of the sparse body). Asymptotically, the total comparison count scales linearly as $\mathcal{O}\bigl(n(S + W + R + T + Q_r)\bigr) = \mathcal{O}(n)$ per layer. Collapsing and combining terms, the exact cost bound for $n > 16{,}704$ is $$C_{\mathrm{BBv3}}(n) \le 17{,}280\,n - 1.481 \times 10^8.$$
 
-Comparing $\frac{n(n+1)}{2}$ against $C_{\mathrm{BBv3}}(n)$ yields a theoretical attention-comparison break-even point at $n \approx 18{,}850$ tokens. Because attention represents only a fraction of full-model prefill time and dense SDPA benefits from highly optimized FlashAttention Tensor Core scheduling on GPUs \cite{dao2022flashattention}, the empirical crossover shown in Tables~\ref{tab:r1-benchmark} and \ref{tab:1m-evals} comes much later at around $\sim100{,}000$ context size, where the theoretical attention comparison ratio is $\sim3\times$. This is when the reduction in FLOP count overcomes the kernel overhead and non-attention fixed costs, resulting in the $1.09\times$--$1.27\times$ end-to-end prefill speedups. At longer and longer context, quadratic dense attention dominates prefill compute and the theoretical comparison ratio continues to upper-bound the empirical prefill speedup.
+Comparing $\frac{n(n+1)}{2}$ against $C_{\mathrm{BBv3}}(n)$ yields a theoretical attention-comparison break-even point at $n \approx 18{,}850$ tokens. Because attention represents only a fraction of full-model prefill time and dense SDPA benefits from highly optimized FlashAttention Tensor Core scheduling on GPUs \cite{dao2022flashattention}, the empirical crossover shown in Tables~\ref{tab:r1-benchmark} and \ref{tab:1m-evals} comes much later at around ${\sim}100{,}000$ context size, where the theoretical attention comparison ratio is ${\sim}3\times$. This is when the reduction in FLOP count overcomes the kernel overhead and non-attention fixed costs, resulting in the $1.09\times$--$1.27\times$ end-to-end prefill speedups. At longer and longer context, quadratic dense attention dominates prefill compute and the theoretical comparison ratio continues to upper-bound the empirical prefill speedup.
 
 \subsection{Approximation Error and Expressivity Bounds}
 
@@ -1439,7 +1456,7 @@ Consequently, the Euclidean error between the dense output $o_i = \sum_{j=1}^i A
 \label{eq:l2-output-error}
 \end{equation}
 
-This bound motivates each architectural component of Bigger Bird~v3 directly: the $64$ attention sinks and $16{,}384$-token local window capture the structurally persistent attention mass associated with initial sink tokens~\cite{xiao2024streamingllm} and local recency; the per-head content router targets up to $512$ high-mass distant columns to suppress the remaining tail mass $\epsilon_i$; and the exact $256$-token tail enforces $\epsilon_i = 0$ identically at the end of the prompt, eliminating single-layer attention truncation error where answer aggregation occurs.
+Each architectural component of Bigger Bird~v3 addresses this bound: the $64$ attention sinks and $16{,}384$-token local window capture the structurally persistent attention mass associated with initial sink tokens~\cite{xiao2024streamingllm} and local recency; the per-head content router targets up to $512$ high-mass distant columns to suppress the remaining tail mass $\epsilon_i$; and the exact $256$-token tail enforces $\epsilon_i = 0$ identically at the end of the prompt, eliminating single-layer attention truncation error where answer aggregation occurs.
 
 Original BigBird~\cite{zaheer2020bigbird} established three foundational theoretical results for sparse Transformers: universal approximation of continuous sequence-to-sequence functions via a bidirectional star graph, Turing completeness under arbitrary precision, and a depth lower bound under the Orthogonal Vectors Conjecture (OVC). We apply and discuss these frameworks in relation to BiggerBird~v3 below:
 

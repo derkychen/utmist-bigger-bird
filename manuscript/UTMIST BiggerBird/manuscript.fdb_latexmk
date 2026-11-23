@@ -1,14 +1,14 @@
 # Fdb version 4
-["bibtex manuscript"] 1795412482.52195 "manuscript.aux" "manuscript.bbl" "manuscript" 1795412483.50699 0
+["bibtex manuscript"] 1795450218.74359 "manuscript.aux" "manuscript.bbl" "manuscript" 1795450219.81254 0
   "./references.bib" 1794721690.07876 8801 ba872b20bae420cce613df5bd845e408 ""
   "/usr/local/texlive/2025/texmf-dist/bibtex/bst/ieeetran/IEEEtranN.bst" 1440712899 63583 d34cb6c328acc69716207f4a3421ad46 ""
-  "manuscript.aux" 1795412483.25995 27497 9e7bfb48b3caa7474a4b7b98b2181490 "pdflatex"
+  "manuscript.aux" 1795450219.5633 27497 6b21d7b0b1c786578e2eb8c3f0bbe8e6 "pdflatex"
   (generated)
   "manuscript.bbl"
   "manuscript.blg"
   (rewritten before read)
-["pdflatex"] 1795412482.61994 "/Users/yehyunlee/Documents/Repositories/utmist-bigger-bird/manuscript/UTMIST BiggerBird/manuscript.tex" "manuscript.pdf" "manuscript" 1795412483.50715 0
-  "/Users/yehyunlee/Documents/Repositories/utmist-bigger-bird/manuscript/UTMIST BiggerBird/manuscript.tex" 1795412480.1691 87764 6c00bb59ebfe88e3a03b2715c5edf4c3 ""
+["pdflatex"] 1795450218.89004 "/Users/yehyunlee/Documents/Repositories/utmist-bigger-bird/manuscript/UTMIST BiggerBird/manuscript.tex" "manuscript.pdf" "manuscript" 1795450219.8127 0
+  "/Users/yehyunlee/Documents/Repositories/utmist-bigger-bird/manuscript/UTMIST BiggerBird/manuscript.tex" 1795450217.31177 89871 5f8b21b43a816b2b31d7f36d850699e2 ""
   "/usr/local/texlive/2025/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc" 1136849721 2900 1537cc8184ad1792082cd229ecc269f4 ""
   "/usr/local/texlive/2025/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/local/texlive/2025/texmf-dist/fonts/tfm/jknappen/ec/tcrm1095.tfm" 1136768653 1536 02c06700a42be0f5a28664c7273f82e7 ""
@@ -130,11 +130,11 @@
   "figures/sel_loglog.pdf" 1794721690.06623 19980 b4b9e0d1d663dba50daf81e9dd736a54 ""
   "figures/sel_memory.pdf" 1794721690.06788 19694 55245b558e2c84935640bf89d39646f7 ""
   "figures/sel_traintime.pdf" 1794721690.06906 19539 dd8ca80a797841d24bf4740f7ff48c3d ""
-  "manuscript.aux" 1795412483.25995 27497 9e7bfb48b3caa7474a4b7b98b2181490 "pdflatex"
-  "manuscript.bbl" 1795412482.61765 9158 b03b1a8127de4536c71483c4681607b6 "bibtex manuscript"
-  "manuscript.out" 1795412483.2617 5390 341a6ba952e523af5c590bdafb953511 "pdflatex"
-  "manuscript.tex" 1795412480.1691 87764 6c00bb59ebfe88e3a03b2715c5edf4c3 ""
-  "manuscript.toc" 1795412483.26196 3471 87fbab31686d2683a7a350faf33e139e "pdflatex"
+  "manuscript.aux" 1795450219.5633 27497 6b21d7b0b1c786578e2eb8c3f0bbe8e6 "pdflatex"
+  "manuscript.bbl" 1795450218.88628 9158 b03b1a8127de4536c71483c4681607b6 "bibtex manuscript"
+  "manuscript.out" 1795450219.56512 5390 341a6ba952e523af5c590bdafb953511 "pdflatex"
+  "manuscript.tex" 1795450217.31177 89871 5f8b21b43a816b2b31d7f36d850699e2 ""
+  "manuscript.toc" 1795450219.56546 3471 c62b88d913bd82cbb214823330e0f5f9 "pdflatex"
   (generated)
   "manuscript.aux"
   "manuscript.log"
