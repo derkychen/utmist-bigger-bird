@@ -3,8 +3,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from transformers.models.bart.modeling_bart import BartAttention
 
-from patches.original_patches.patched_model import classification_forward
-from sparse_attn_utils import gather_attention_triton_or_none
+from patches.original_patches.patched_model import bart_key_padding_mask, classification_forward
+from sparse_attn_utils import token_mask_1d
 
 # Idea A: Unified Bigger Bird
 # Combines the THREE components from the original proposal in a SINGLE attention module:
@@ -92,6 +92,7 @@ class BiggerBirdAttention(BartAttention):
         for k in ("cache_position", "position_bias", "alibi_bias"):
             kwargs.pop(k, None)
 
+        attention_mask = bart_key_padding_mask(attention_mask)
         is_cross_attention = key_value_states is not None
         bsz, tgt_len, _ = hidden_states.size()
 
@@ -126,22 +127,23 @@ class BiggerBirdAttention(BartAttention):
             # ---- (1) LOCAL: diverse top-k within sliding window ----
             t = torch.arange(tgt_len, device=Q.device)
             ws = torch.clamp(t - self.window_size // 2, min=0, max=max(0, src_len - self.window_size))
-            offs = torch.arange(self.window_size, device=Q.device)
+            offs = torch.arange(min(self.window_size, src_len), device=Q.device)
             window_idx = ws.unsqueeze(1) + offs.unsqueeze(0)  # [Tq, W]
             local_idx = self._mmr_local_topk(Q, K, window_idx, self.local_k)  # [BH, Tq, k]
 
             # ---- (2) GLOBAL: learned submodular-style gate ----
             g_scores = self.global_gate(hidden_states).squeeze(-1)  # [B, T]
-            if attention_mask is not None:
-                gm = attention_mask if attention_mask.dtype == torch.bool else (attention_mask > -1e-8)
-                if gm.dim() == 4: gm = gm[:, 0, 0, :]
-                g_scores = g_scores.masked_fill(~gm, -1e9)
+            valid = token_mask_1d(attention_mask, bsz, src_len, Q.device)
+            if valid is not None:
+                g_scores = g_scores.masked_fill(~valid, torch.finfo(g_scores.dtype).min)
             _, g_idx = torch.topk(g_scores, k=self.num_globals, dim=-1)  # [B, G]
             g_idx_exp = g_idx.unsqueeze(1).expand(bsz, tgt_len, self.num_globals)
             g_idx_exp = g_idx_exp.unsqueeze(1).expand(bsz, self.num_heads, tgt_len, self.num_globals)
             g_idx_exp = g_idx_exp.reshape(BH, tgt_len, self.num_globals)
 
             # ---- (3) TELEPORTS: biased random (half from gate top-2G, half uniform) ----
+            sampling_device = Q.device if self.training or Q.is_cuda else torch.device("cpu")
+            generator = None if self.training else torch.Generator(device=sampling_device).manual_seed(0)
             n_biased = self.num_teleports // 2
             n_random = self.num_teleports - n_biased
             # Biased: top-2G candidates from gate, sample n_biased per query
@@ -149,50 +151,40 @@ class BiggerBirdAttention(BartAttention):
                 top2g = max(2 * self.num_globals, self.num_teleports)
                 _, cand_idx = torch.topk(g_scores, k=min(top2g, src_len), dim=-1)  # [B, C]
                 # Random pick from candidates (per-query independent)
-                rand_pick = torch.randint(0, cand_idx.size(-1), (bsz, tgt_len, n_biased), device=Q.device)
+                rand_pick = torch.randint(0, cand_idx.size(-1), (bsz, tgt_len, n_biased), device=sampling_device, generator=generator).to(Q.device)
                 biased_idx = torch.gather(cand_idx.unsqueeze(1).expand(bsz, tgt_len, cand_idx.size(-1)), 2, rand_pick)
                 biased_idx = biased_idx.unsqueeze(1).expand(bsz, self.num_heads, tgt_len, n_biased).reshape(BH, tgt_len, n_biased)
             else:
                 biased_idx = torch.empty(BH, tgt_len, 0, dtype=torch.long, device=Q.device)
             if n_random > 0:
-                random_idx = torch.randint(0, src_len, (BH, tgt_len, n_random), device=Q.device)
+                random_idx = torch.randint(0, src_len, (BH, tgt_len, n_random), device=sampling_device, generator=generator).to(Q.device)
             else:
                 random_idx = torch.empty(BH, tgt_len, 0, dtype=torch.long, device=Q.device)
             teleport_idx = torch.cat([biased_idx, random_idx], dim=-1)
 
-            # ---- Combine indices: M = k + G + T ----
-            abs_idx = torch.cat([local_idx, g_idx_exp, teleport_idx], dim=-1)  # [BH, Tq, M]
+            # Apply the gate only to selected globals and use its score
+            # as a differentiable bias. Globals come first so a duplicate
+            # keeps the gate contribution when the lists overlap.
+            abs_idx = torch.cat([g_idx_exp, local_idx, teleport_idx], dim=-1)
+            sorted_idx, order = abs_idx.sort(dim=-1, stable=True)
+            duplicates = F.pad(sorted_idx[..., 1:] == sorted_idx[..., :-1], (1, 0), value=False)
+            allowed = ~duplicates
+            if valid is not None:
+                key_valid = valid.repeat_interleave(self.num_heads, dim=0)
+                allowed = allowed & key_valid.gather(1, sorted_idx.flatten(1)).reshape_as(sorted_idx)
 
-            out = gather_attention_triton_or_none(
-                Q, K, V, abs_idx, attention_mask, bsz, self.num_heads,
-                self.use_triton, self.training,
-            )
-            if out is None:
-                M = abs_idx.size(-1)
-
-                # Gather K, V
-                idx_g = abs_idx.unsqueeze(-1).expand(-1, -1, -1, self.head_dim)
-                K_sel = torch.gather(K.unsqueeze(1).expand(BH, tgt_len, src_len, self.head_dim), 2, idx_g)
-                V_sel = torch.gather(V.unsqueeze(1).expand(BH, tgt_len, src_len, self.head_dim), 2, idx_g)
-
-                # Scores
-                scores_sel = torch.matmul(Q.unsqueeze(2), K_sel.transpose(-1, -2)).squeeze(2)  # [BH, Tq, M]
-
-                # Mask gathered padding positions
-                if attention_mask is not None:
-                    am_bool = attention_mask if attention_mask.dtype == torch.bool else (attention_mask > -1e-8)
-                    if am_bool.dim() == 4: am_bool = am_bool[:, 0, 0, :]
-                    # Expand to [BH, src_len] and gather along abs_idx
-                    am_bh = am_bool.unsqueeze(1).expand(bsz, self.num_heads, src_len).reshape(BH, src_len)
-                    allowed = torch.gather(am_bh.unsqueeze(1).expand(BH, tgt_len, src_len), 2, abs_idx)
-                    scores_sel = scores_sel.masked_fill(~allowed, -1e9)
-
-                attn_probs = F.softmax(scores_sel, dim=-1)
-                attn_probs = F.dropout(attn_probs, p=self.dropout, training=self.training)
-                out = torch.bmm(
-                    attn_probs.reshape(BH * tgt_len, 1, M),
-                    V_sel.reshape(BH * tgt_len, M, self.head_dim)
-                ).reshape(BH, tgt_len, self.head_dim)
+            idx_g = sorted_idx.unsqueeze(-1).expand(-1, -1, -1, self.head_dim)
+            K_sel = torch.gather(K.unsqueeze(1).expand(-1, tgt_len, -1, -1), 2, idx_g)
+            V_sel = torch.gather(V.unsqueeze(1).expand(-1, tgt_len, -1, -1), 2, idx_g)
+            scores = torch.matmul(Q.unsqueeze(2), K_sel.transpose(-1, -2)).squeeze(2)
+            # The fused gather kernel cannot apply this slot-specific bias.
+            gate_scores = g_scores.repeat_interleave(self.num_heads, dim=0)
+            global_bias = gate_scores.gather(1, sorted_idx.flatten(1)).reshape_as(scores)
+            scores = scores + global_bias.masked_fill(order >= self.num_globals, 0)
+            scores = scores.masked_fill(~allowed, torch.finfo(scores.dtype).min)
+            attn = F.softmax(scores, dim=-1).masked_fill(~allowed, 0)
+            attn = F.dropout(attn, p=self.dropout, training=self.training)
+            out = torch.matmul(attn.unsqueeze(2), V_sel).squeeze(2)
 
         attn_output = out.view(bsz, self.num_heads, tgt_len, self.head_dim) \
                          .transpose(1, 2).reshape(bsz, tgt_len, self.embed_dim)

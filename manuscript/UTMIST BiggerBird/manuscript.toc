@@ -1,41 +1,40 @@
-\contentsline {section}{\numberline {1}Introduction}{4}{section.1}%
-\contentsline {section}{\numberline {2}Related Work}{4}{section.2}%
-\contentsline {paragraph}{Fixed sparse patterns.}{4}{section*.2}%
-\contentsline {paragraph}{Attention sinks and streaming.}{4}{section*.3}%
-\contentsline {paragraph}{KV-cache selection.}{5}{section*.4}%
-\contentsline {paragraph}{Sparse prefill.}{5}{section*.5}%
-\contentsline {paragraph}{Trainable sparse attention.}{5}{section*.6}%
-\contentsline {paragraph}{Techniques from our encoder prototypes.}{5}{section*.7}%
-\contentsline {section}{\numberline {3}Method}{5}{section.3}%
-\contentsline {subsection}{\numberline {3.1}Bigger Bird v3}{5}{subsection.3.1}%
-\contentsline {subsection}{\numberline {3.2}Prior architecture search}{6}{subsection.3.2}%
-\contentsline {section}{\numberline {4}Experimental Setup}{12}{section.4}%
-\contentsline {subsection}{\numberline {4.1}Objectives}{12}{subsection.4.1}%
-\contentsline {subsection}{\numberline {4.2}Evaluation suites}{12}{subsection.4.2}%
-\contentsline {subsection}{\numberline {4.3}Experimental Protocol}{13}{subsection.4.3}%
-\contentsline {paragraph}{Current R1 protocol.}{13}{section*.33}%
-\contentsline {paragraph}{Developmental encoder protocol.}{13}{section*.34}%
-\contentsline {subsection}{\numberline {4.4}Metrics}{14}{subsection.4.4}%
-\contentsline {section}{\numberline {5}Results}{14}{section.5}%
-\contentsline {subsection}{\numberline {5.1}Matched R1 long-context benchmarks}{14}{subsection.5.1}%
-\contentsline {subsection}{\numberline {5.2}One-million-token evaluations}{15}{subsection.5.2}%
-\contentsline {subsection}{\numberline {5.3}Earlier project screening experiments}{16}{subsection.5.3}%
-\contentsline {section}{\numberline {6}Developmental Encoder Experiments}{17}{section.6}%
-\contentsline {subsection}{\numberline {6.1}Per-architecture outcomes}{17}{subsection.6.1}%
-\contentsline {paragraph}{Learned routers were fast but unstable.}{17}{section*.43}%
-\contentsline {paragraph}{Kernel speedups did not carry over end to end.}{17}{section*.44}%
-\contentsline {paragraph}{Shortening the sequence saved the most resources.}{18}{section*.45}%
-\contentsline {paragraph}{The first Bigger Bird preserved quality but was costly.}{18}{section*.46}%
-\contentsline {subsection}{\numberline {6.2}Highlighted models and early scaling plots}{19}{subsection.6.2}%
-\contentsline {subsection}{\numberline {6.3}Log-Log Attention Forward Time}{19}{subsection.6.3}%
-\contentsline {subsection}{\numberline {6.4}Linear Scale on Short and Long Sequences}{19}{subsection.6.4}%
-\contentsline {subsection}{\numberline {6.5}Efficiency Metrics: F1, Latency, Memory, and Training Time}{21}{subsection.6.5}%
-\contentsline {subsection}{\numberline {6.6}BigBird-family developmental comparison}{26}{subsection.6.6}%
-\contentsline {section}{\numberline {7}Discussion}{27}{section.7}%
-\contentsline {subsection}{\numberline {7.1}Empirical Synthesis and Design Trajectory}{27}{subsection.7.1}%
-\contentsline {subsection}{\numberline {7.2}Complexity and Break-Even Analysis}{28}{subsection.7.2}%
-\contentsline {subsection}{\numberline {7.3}Approximation Error and Expressivity Bounds}{29}{subsection.7.3}%
-\contentsline {section}{\numberline {8}Limitations}{30}{section.8}%
-\contentsline {section}{\numberline {9}Conclusions and Recommendations}{31}{section.9}%
-\contentsline {section}{References}{32}{section.9}%
-\contentsline {section}{Appendix: Developmental Encoder Full Tables}{34}{section*.65}%
+\contentsline {section}{\numberline {1}Introduction}{3}{section.1}%
+\contentsline {section}{\numberline {2}Related Work}{3}{section.2}%
+\contentsline {paragraph}{Fixed sparse patterns.}{3}{section*.2}%
+\contentsline {paragraph}{Attention sinks and streaming.}{3}{section*.3}%
+\contentsline {paragraph}{KV-cache selection.}{3}{section*.4}%
+\contentsline {paragraph}{Sparse prefill.}{4}{section*.5}%
+\contentsline {paragraph}{Trainable sparse attention.}{4}{section*.6}%
+\contentsline {paragraph}{Techniques from our encoder prototypes.}{4}{section*.7}%
+\contentsline {section}{\numberline {3}Method}{4}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Bigger Bird v3}{4}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Prior architecture search}{5}{subsection.3.2}%
+\contentsline {section}{\numberline {4}Experimental Setup}{9}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Objectives}{9}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Evaluation suites}{9}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Experimental Protocol}{10}{subsection.4.3}%
+\contentsline {paragraph}{Matched R1 runs.}{10}{section*.31}%
+\contentsline {paragraph}{1M-bucket pilot.}{10}{section*.32}%
+\contentsline {paragraph}{Encoder experiments.}{10}{section*.33}%
+\contentsline {subsection}{\numberline {4.4}Metrics}{11}{subsection.4.4}%
+\contentsline {section}{\numberline {5}Results}{11}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Matched R1 long-context benchmarks}{11}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}One-million-token evaluations}{12}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Earlier project screening experiments}{13}{subsection.5.3}%
+\contentsline {section}{\numberline {6}Developmental Encoder Experiments}{14}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Per-architecture outcomes}{14}{subsection.6.1}%
+\contentsline {paragraph}{Learned routers.}{14}{section*.34}%
+\contentsline {paragraph}{Kernel and model latency.}{14}{section*.35}%
+\contentsline {paragraph}{Token budgets.}{14}{section*.36}%
+\contentsline {paragraph}{Unified Bigger Bird.}{15}{section*.37}%
+\contentsline {subsection}{\numberline {6.2}Isolated attention timing}{15}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Efficiency Metrics: F1, Latency, Memory, and Training Time}{16}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}BigBird-family developmental comparison}{20}{subsection.6.4}%
+\contentsline {section}{\numberline {7}Discussion}{21}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Empirical Synthesis and Design Trajectory}{21}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Attention work and approximation}{22}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Approximation Error for Fixed Attention Inputs}{22}{subsection.7.3}%
+\contentsline {section}{\numberline {8}Limitations}{22}{section.8}%
+\contentsline {section}{\numberline {9}Conclusions and Recommendations}{23}{section.9}%
+\contentsline {section}{References}{24}{section*.38}%
+\contentsline {section}{Appendix: Historical Encoder and Classification Runs}{27}{section*.40}%

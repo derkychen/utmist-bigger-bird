@@ -28,6 +28,8 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.nn.attention import SDPBackend, sdpa_kernel
+from torch.nn.attention.bias import causal_lower_right
 from transformers.models.llama.modeling_llama import apply_rotary_pos_emb, rotate_half
 
 from kernels.bigger_bird_flash_ref import bigger_bird_flash_ref
@@ -46,6 +48,7 @@ def bigger_bird_flash(q, *args, **kwargs):
 
 
 ROPE_CHUNK = 8192
+CHUNK_BACKEND = None        # chunked dense prefill: "sdpa" (fused, bottom-right causal) or "triton" fallback
 
 
 def rope_inplace(x, cos, sin, chunk=ROPE_CHUNK):
@@ -80,7 +83,9 @@ class RDAttention(nn.Module):
                  n_route=64, route_pool="mean", route_queries="last", exact_tail=0,
                  vertical_scope=0, scope_chunk=4096, kv_evict=False, evict_keep=0, evict_pool=0, evict_obs=0,
                  evict_obs_max=False, evict_pool_back=0, evict_window=0, evict_full_layers=0, dense=False, block_m=64, block_n=64,
-                 num_warps=4, num_stages=2):
+                 num_warps=4, num_stages=2, route_mode="shared", route_block=256, key_block=64, block_score="quest",
+                 summary="none", summary_m=62, window_pow=0.0, budget_ref=131072, kernel_impl="v3",
+                 kernel_tma=False):
         super().__init__()
         cfg = base.config
         self.layer_idx = base.layer_idx
@@ -105,6 +110,18 @@ class RDAttention(nn.Module):
         self.evict_keep, self.evict_pool, self.evict_obs = evict_keep, evict_pool, evict_obs
         self.evict_full_layers, self.evict_window = evict_full_layers, evict_window
         self.evict_obs_max, self.evict_pool_back = evict_obs_max, evict_pool_back
+        if route_mode not in ("shared", "chunk") or block_score not in ("quest", "mean"):
+            raise ValueError("route_mode must be shared or chunk; block_score quest or mean")
+        self.route_mode, self.route_block, self.key_block, self.block_score = route_mode, route_block, key_block, block_score
+        # v5 (R&D): block-pyramid summaries of the far region (kernels/bigger_bird_flash_v5.py). "pyr" excludes the
+        # routed blocks from their summaries (needs route_mode="chunk", key_block=64); "pyr_dc" leaves them in.
+        self.summary, self.summary_m = summary, summary_m
+        # Length-dependent window: W(n) = window * (n / budget_ref) ** window_pow, rounded up to 64 (0 = fixed).
+        # With vertical_sqrt the routed budget scales too; together they give a sqrt(n) budget at window_pow=0.5.
+        self.window_pow, self.budget_ref = window_pow, budget_ref
+        # "v6": kernels/bigger_bird_flash_v6.py (same attention, unmasked window interior) for the sparse prefill
+        # and the exact tail.
+        self.kernel_impl, self.kernel_tma = kernel_impl, kernel_tma     # kernel_tma: v6 TMA loads (Hopper+)
         self.last_routes = None
         self.kept = None            # [Hkv, m] absolute positions left in the cache after eviction
         self._col = None
@@ -128,17 +145,51 @@ class RDAttention(nn.Module):
             # Exact attention: dense layers, cached decode (t < n), or short prompts.
             out = self.exact_attention(q, k, v, t, n)
         else:
-            out = self.sparse_prefill(q, k, v)
-            if self.kv_evict and past_key_values is not None:
-                self.evict(past_key_values, q, k, v)
+            w0 = self.window
+            if self.window_pow:
+                self.window = self.scaled_window(n)
+            try:
+                out = self.sparse_prefill(q, k, v)
+                if self.kv_evict and past_key_values is not None:
+                    self.evict(past_key_values, q, k, v)
+            finally:
+                self.window = w0
         out = out.transpose(1, 2).reshape(b, t, -1)
         return self.o_proj(out), None
+
+    def scaled_window(self, n):
+        """Length-dependent window W(n) = window * (n / budget_ref) ** window_pow, rounded up to 64."""
+        return int(math.ceil(self.window * (n / self.budget_ref) ** self.window_pow / 64) * 64)
 
     def exact_attention(self, q, k, v, t, n):
         if getattr(k, "turbo", None) is not None:      # compressed KV cache (modal_rd/turbo_kv.py), one decode token
             return k.attend(q, self.scaling)
+        if 1 < t < n:
+            return self.chunk_attention(q, k, v, t, n)
         return F.scaled_dot_product_attention(q, k, v, is_causal=t == n and t > 1,
                                               scale=self.scaling, enable_gqa=True)
+
+    def chunk_attention(self, q, k, v, t, n):
+        """Exact attention for a chunked-prefill step: the t queries are the last t of n positions, so the
+        causal mask is bottom-right aligned. Fused SDPA (no [t, n] mask) if it accepts the inputs, else the
+        Triton kernel with window = n (exact causal rows, as for the exact tail). `CHUNK_BACKEND` records which."""
+        global CHUNK_BACKEND
+        if CHUNK_BACKEND != "triton":
+            try:
+                with sdpa_kernel([SDPBackend.FLASH_ATTENTION, SDPBackend.EFFICIENT_ATTENTION]):
+                    out = F.scaled_dot_product_attention(q, k, v, attn_mask=causal_lower_right(t, n),
+                                                         scale=self.scaling, enable_gqa=True)
+                CHUNK_BACKEND = "sdpa"
+                return out
+            except RuntimeError:
+                if CHUNK_BACKEND == "sdpa":
+                    raise
+                CHUNK_BACKEND = "triton"
+        none = torch.full((self.num_heads, 1, 1), -1, dtype=torch.int32, device=q.device)
+        return bigger_bird_flash(q[0], k[0], v[0], none, front=0, window=n, token_mask=None, route_chunk=None,
+                                 num_heads=self.num_heads, kv_groups=self.groups, scale=self.scaling,
+                                 block_m=self.block_m, block_n=self.block_n, num_warps=self.num_warps,
+                                 num_stages=self.num_stages)[None]
 
     def routes(self, q, k):
         """Per-head top-V key columns by mean softmax prob of the last n_route queries.
@@ -173,18 +224,83 @@ class RDAttention(nn.Module):
         idx = col.topk(budget, dim=-1).indices.sort(-1).values.to(torch.int32)
         return idx
 
+    def chunk_routes(self, q, k):
+        """Per-query-chunk routing (v4 R&D): [H, ceil(n / route_block), budget] token indices, -1 = empty.
+
+        Each chunk of `route_block` queries is scored by its mean query against key blocks of `key_block`
+        tokens (block_score="quest": per-channel min/max upper bound, so one strong token is not averaged
+        away; "mean": mean key). The top budget // key_block blocks that lie wholly before the chunk's
+        earliest window (and after the sink) are expanded to token indices. Routing cost per head is
+        O(n^2 / (route_block * key_block) * d): below the sparse attention cost n * budget * d while
+        n < route_block * key_block * budget."""
+        n = k.shape[-2]
+        C, kb, S, W = self.route_block, self.key_block, self.sink, self.window
+        H, g, hk, d = self.num_heads, self.groups, self.num_kv_heads, self.head_dim
+        nc, nb = -(-n // C), (n - S) // kb
+        nsel = min(max(1, self.vertical // kb), max(nb, 1))
+        out = torch.full((H, nc, nsel * kb), -1, dtype=torch.int32, device=q.device)
+        if nb <= 0:
+            return out
+        kk = k[0, :, S:S + nb * kb].reshape(hk, nb, kb, d)
+        qpad = F.pad(q[0], (0, 0, 0, nc * C - n))
+        cnt = torch.full((nc,), C, device=q.device, dtype=torch.float32)
+        cnt[-1] = n - (nc - 1) * C
+        qc = qpad.reshape(H, nc, C, d).float().sum(2) / cnt[None, :, None]              # [H, nc, d]
+        cstart = torch.arange(nc, device=q.device) * C
+        bend = S + (torch.arange(nb, device=q.device) + 1) * kb
+        ok = bend[None, :] <= (cstart - W + 1)[:, None]                                   # [nc, nb]
+        ar = torch.arange(kb, device=q.device, dtype=torch.int32)
+        for h in range(hk):
+            qh = qc[h * g:(h + 1) * g]                                                    # [g, nc, d]
+            if self.block_score == "quest":
+                kmax, kmin = kk[h].amax(1).float(), kk[h].amin(1).float()                 # [nb, d]
+                sc = qh.clamp(min=0) @ kmax.T + qh.clamp(max=0) @ kmin.T
+            else:
+                sc = qh @ kk[h].float().mean(1).T
+            sc.masked_fill_(~ok[None], -float("inf"))
+            top = sc.topk(nsel, dim=-1)
+            tok = (S + top.indices.to(torch.int32)[..., None] * kb + ar).reshape(g, nc, -1)
+            live = top.values.isfinite()[..., None].expand(-1, -1, -1, kb).reshape(g, nc, -1)
+            out[h * g:(h + 1) * g] = torch.where(live, tok, torch.full_like(tok, -1))
+        return out
+
     def sparse_prefill(self, q, k, v):
         n = k.shape[-2]
-        idx = self.routes(q, k)
-        self.last_routes = idx
+        if self.route_mode == "chunk":
+            if self.vertical_scope or self.kv_evict:
+                raise ValueError("route_mode=chunk does not support vertical_scope or kv_evict")
+            C = self.route_block
+            if C % self.block_m or C & (C - 1):
+                raise ValueError("route_block must be a power of two multiple of block_m")
+            idx = self.chunk_routes(q, k)
+        elif self.route_mode == "tile2":
+            # v5t: linear-time coarse-to-fine token router per 64-query tile (modal_rd/routing_v5.py).
+            if self.vertical_scope or self.kv_evict or self.block_m != 64:
+                raise ValueError("route_mode=tile2 needs block_m=64 and no vertical_scope / kv_evict")
+            from modal_rd.routing_v5 import tile2_routes
+            idx = tile2_routes(q, k, sink=self.sink, window=self.window, vertical=self.vertical,
+                               groups=self.groups, scale=self.scaling)
+        else:
+            idx = self.routes(q, k)
+        # Per-tile route tensors are large ([H, n/64, R] per layer); keep only the shared router's (eviction, diagnostics).
+        self.last_routes = idx if self.route_mode == "shared" else None
         bh = self.num_heads
         # Q/K/V go to the kernel as strided views (K/V at KV-head width, GQA resolved in-kernel):
         # no pre-scaled Q copy and no repeat_interleave'd K/V.
         Q, K, V = q[0], k[0], v[0]
+        kernel = bigger_bird_flash
+        if self.kernel_impl == "v6":
+            from kernels.bigger_bird_flash_v6 import bigger_bird_flash_v6 as kernel
+        elif self.kernel_impl != "v3":
+            raise ValueError("kernel_impl must be v3 or v6")
         flash = dict(num_heads=self.num_heads, kv_groups=self.groups, scale=self.scaling,
                      block_m=self.block_m, block_n=self.block_n,
                      num_warps=self.num_warps, num_stages=self.num_stages)
-        if self.vertical_scope:
+        if self.kernel_impl == "v6":
+            flash["tma"] = self.kernel_tma
+        if self.route_mode in ("chunk", "tile2"):
+            chunk, routed = (self.route_block if self.route_mode == "chunk" else 64), idx
+        elif self.vertical_scope:
             # Only query chunks overlapping the final `vertical_scope` tokens use routed columns;
             # earlier queries see sink + local only.
             chunk = self.scope_chunk
@@ -194,15 +310,25 @@ class RDAttention(nn.Module):
             routed = torch.where(active, idx[:, None, :], torch.full_like(idx[:, None, :], -1))
         else:
             chunk, routed = None, idx.view(bh, 1, -1)
-        out = bigger_bird_flash(Q, K, V, routed.contiguous(), front=self.sink, window=self.window,
-                                token_mask=None, route_chunk=chunk, **flash)[None]
+        if self.summary != "none":
+            from kernels.bigger_bird_flash_v5 import bigger_bird_flash_v5, build_pyramid
+            if self.summary not in ("pyr", "pyr_dc"):
+                raise ValueError("summary must be none, pyr or pyr_dc")
+            if self.summary == "pyr" and (self.route_mode != "chunk" or self.key_block != 64):
+                raise ValueError("summary='pyr' excludes routed 64-token blocks: needs route_mode='chunk', key_block=64")
+            out = bigger_bird_flash_v5(Q, K, V, routed.contiguous(), front=self.sink, window=self.window,
+                                       route_chunk=chunk, summary=build_pyramid(K, V, self.sink),
+                                       summary_m=self.summary_m, exclude=self.summary == "pyr", **flash)[None]
+        else:
+            out = kernel(Q, K, V, routed.contiguous(), front=self.sink, window=self.window,
+                         token_mask=None, route_chunk=chunk, **flash)[None]
         r = min(self.exact_tail, n)
         if r:
             # Final r prompt queries (question / answer cue) attend exactly: O(r * n). Same kernel
             # with window=n (dense causal row), so no [H, r, n] score/mask workspace.
             none = torch.full((bh, 1, 1), -1, dtype=torch.int32, device=q.device)
-            out[:, :, n - r:] = bigger_bird_flash(Q[:, n - r:], K, V, none, front=0, window=n,
-                                                  token_mask=None, route_chunk=None, **flash)[None]
+            out[:, :, n - r:] = kernel(Q[:, n - r:], K, V, none, front=0, window=n,
+                                       token_mask=None, route_chunk=None, **flash)[None]
         return out
 
 

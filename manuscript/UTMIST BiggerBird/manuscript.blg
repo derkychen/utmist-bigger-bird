@@ -8,17 +8,6 @@ Reallocated singl_function (elt_size=4) to 100 items from 50.
 Reallocated wiz_functions (elt_size=4) to 6000 items from 3000.
 Reallocated singl_function (elt_size=4) to 100 items from 50.
 Database file #1: references.bib
-Warning--I didn't find a database entry for "zhang2023h2o"
-Warning--I didn't find a database entry for "li2024snapkv"
-Warning--I didn't find a database entry for "jiang2024minference"
-Warning--I didn't find a database entry for "deepseek2025v32"
-Warning--I didn't find a database entry for "Guo_2025"
-Warning--I didn't find a database entry for "rando2025longcodebenchevaluatingcodingllms"
-Warning--I didn't find a database entry for "zhang-etal-2024-bench"
-Warning--I didn't find a database entry for "bai-etal-2025-longbench"
-Warning--I didn't find a database entry for "dao2022flashattention"
-Warning--I didn't find a database entry for "yun2020connections"
-Warning--I didn't find a database entry for "perez2019turing"
 -- IEEEtranN.bst version 1.14 (2015/08/26) by Michael Shell.
 -- http://www.michaelshell.org/tex/ieeetran/bibtex/
 -- See the "IEEEtran_bst_HOWTO.pdf" manual for usage information.
@@ -28,45 +17,44 @@ Reallocated global_strs (elt_size=200001) to 20 items from 10.
 Reallocated glb_str_end (elt_size=4) to 20 items from 10.
 
 Done.
-You've used 21 entries,
+You've used 31 entries,
             4855 wiz_defined-function locations,
-            1072 strings with 13807 characters,
-and the built_in function-call counts, 20932 in all, are:
-= -- 1624
-> -- 1016
+            1111 strings with 16418 characters,
+and the built_in function-call counts, 29061 in all, are:
+= -- 2251
+> -- 1501
 < -- 89
-+ -- 474
-- -- 270
-* -- 1339
-:= -- 3182
-add.period$ -- 42
-call.type$ -- 21
-change.case$ -- 42
-chr.to.int$ -- 243
-cite$ -- 21
-duplicate$ -- 1296
-empty$ -- 1487
-format.name$ -- 303
-if$ -- 4633
++ -- 685
+- -- 404
+* -- 1891
+:= -- 4550
+add.period$ -- 62
+call.type$ -- 31
+change.case$ -- 62
+chr.to.int$ -- 253
+cite$ -- 31
+duplicate$ -- 1822
+empty$ -- 2039
+format.name$ -- 457
+if$ -- 6371
 int.to.chr$ -- 1
-int.to.str$ -- 22
-missing$ -- 247
-newline$ -- 115
-num.names$ -- 63
-pop$ -- 706
+int.to.str$ -- 32
+missing$ -- 358
+newline$ -- 165
+num.names$ -- 93
+pop$ -- 1035
 preamble$ -- 1
-purify$ -- 21
+purify$ -- 31
 quote$ -- 2
-skip$ -- 1436
+skip$ -- 1962
 stack$ -- 0
-substring$ -- 613
-swap$ -- 908
+substring$ -- 643
+swap$ -- 1214
 text.length$ -- 12
 text.prefix$ -- 0
 top$ -- 6
-type$ -- 336
+type$ -- 496
 warning$ -- 0
-while$ -- 74
+while$ -- 94
 width$ -- 0
-write$ -- 287
-(There were 11 warnings)
+write$ -- 417

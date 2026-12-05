@@ -1,9 +1,8 @@
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 from transformers.models.bart.modeling_bart import BartAttention
 
-from patches.original_patches.patched_model import classification_forward
+from patches.original_patches.patched_model import bart_key_padding_mask, classification_forward
 from sparse_attn_utils import (
     dense_self_attention,
     sdpa_head_shared_or_none,
@@ -48,6 +47,7 @@ class PBSAttention(BartAttention):
         use_cache=False,
         **kwargs,
     ):
+        attention_mask = bart_key_padding_mask(attention_mask)
         is_cross_attention = key_value_states is not None
         bsz, tgt_len, _ = hidden_states.size()
 
@@ -72,17 +72,24 @@ class PBSAttention(BartAttention):
                 Q, K, V, attention_mask, bsz, self.num_heads, self.dropout, self.training
             )
         else:
-            n_blocks_q = max(1, tgt_len // self.block_size)
-            n_blocks_k = max(1, src_len // self.block_size)
+            n_blocks_k = src_len // self.block_size
             usable_src = n_blocks_k * self.block_size
-
-            Q_blocks = Q[:, : n_blocks_q * self.block_size, :].view(
-                BH, n_blocks_q, self.block_size, self.head_dim
-            ).mean(dim=2)
-            K_blocks = K[:, :usable_src, :].view(BH, n_blocks_k, self.block_size, self.head_dim).mean(dim=2)
-
-            q_pool = Q_blocks.mean(dim=1)
-            block_scores = torch.bmm(q_pool.unsqueeze(1), K_blocks.transpose(1, 2)).squeeze(1)
+            keys = K[:, :usable_src].reshape(BH, n_blocks_k, self.block_size, self.head_dim)
+            query_pool = Q.mean(dim=1)
+            if token_mask is None:
+                key_means = keys.mean(dim=2)
+            else:
+                valid = token_mask.repeat_interleave(self.num_heads, dim=0)
+                block_valid = valid[:, :usable_src].reshape(BH, n_blocks_k, self.block_size)
+                counts = block_valid.sum(dim=-1)
+                sums = keys.masked_fill(~block_valid.unsqueeze(-1), 0).sum(dim=2)
+                key_means = sums / counts.clamp_min(1).unsqueeze(-1)
+                if tgt_len == src_len:
+                    query_pool = Q.masked_fill(~valid.unsqueeze(-1), 0).sum(dim=1)
+                    query_pool = query_pool / valid.sum(dim=1, keepdim=True).clamp_min(1)
+            block_scores = torch.bmm(query_pool.unsqueeze(1), key_means.transpose(1, 2)).squeeze(1)
+            if token_mask is not None:
+                block_scores = block_scores.masked_fill(counts == 0, -torch.inf)
             M = min(M_blocks, n_blocks_k)
             _, top_blocks = torch.topk(block_scores, k=M, dim=-1)
 

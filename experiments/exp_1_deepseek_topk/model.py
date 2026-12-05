@@ -14,7 +14,7 @@ from sparse_attn_utils import (
 
 
 class DeepSeekTopKAttention(BartAttention):
-    def __init__(self, base_attn: BartAttention, top_k: int = 128, low_rank_dim: int = 16, use_triton: bool = True):
+    def __init__(self, base_attn: BartAttention, top_k: int = 64, low_rank_dim: int = 16, use_triton: bool = True):
         super().__init__(
             embed_dim=base_attn.embed_dim,
             num_heads=base_attn.num_heads,
@@ -94,7 +94,7 @@ class DeepSeekTopKAttention(BartAttention):
         return (attn_output, None)
 
 
-def patch_bart(model: nn.Module, top_k: int = 128, low_rank_dim: int = 16, use_triton: bool = True):
+def patch_bart(model: nn.Module, top_k: int = 64, low_rank_dim: int = 16, use_triton: bool = True):
     def _recurse(module: nn.Module):
         for name, child in list(module.named_children()):
             if isinstance(child, BartAttention):
@@ -108,7 +108,7 @@ def patch_bart(model: nn.Module, top_k: int = 128, low_rank_dim: int = 16, use_t
 
 
 class PatchedModel(nn.Module):
-    def __init__(self, base_model, top_k=128, low_rank_dim=16, use_triton=True):
+    def __init__(self, base_model, top_k=64, low_rank_dim=16, use_triton=True):
         super().__init__()
         self.model = base_model
         self.use_triton = use_triton

@@ -1,1 +1,1 @@
-BiggerBird and Exp14 were performed under different evaluation settings/metrics so the charts need to be reproduced again later. 
+A matched follow-up would need to rerun the corrected BART prototypes with the same classifier, training budget, padding, and seeds. The current manuscript labels the historical Bigger Bird and Experiment 14 results using their own model and task settings.

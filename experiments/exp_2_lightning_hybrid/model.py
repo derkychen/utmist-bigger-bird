@@ -9,7 +9,7 @@ from kernels import (
     elu_linear_attention,
     should_use_triton,
 )
-from patches.original_patches.patched_model import classification_forward
+from patches.original_patches.patched_model import bart_key_padding_mask, classification_forward
 from sparse_attn_utils import token_mask_1d
 
 
@@ -53,7 +53,7 @@ class LightningHybridAttention(BartAttention):
         K_win = K_pad.unfold(1, w, 1)[:, :tgt_len].transpose(-1, -2)
         V_win = V_pad.unfold(1, w, 1)[:, :tgt_len].transpose(-1, -2)
 
-        scores = torch.einsum("btd,btwd->btw", Q, K_win) * (self.head_dim ** -0.5)
+        scores = torch.einsum("btd,btwd->btw", Q, K_win)
 
         q_pos = torch.arange(tgt_len, device=device).view(1, -1, 1)
         col_off = torch.arange(w, device=device).view(1, 1, -1) - half
@@ -100,6 +100,7 @@ class LightningHybridAttention(BartAttention):
         use_cache=False,
         **kwargs,
     ):
+        attention_mask = bart_key_padding_mask(attention_mask)
         is_cross_attention = key_value_states is not None
         bsz, tgt_len, _ = hidden_states.size()
 
@@ -130,7 +131,7 @@ class LightningHybridAttention(BartAttention):
             try:
                 radius = min(self.block_size // 2, src_len - 1)
                 local_out = band_attention(
-                    Q, K, V, radius, key_mask, scale=self.head_dim ** -0.5
+                    Q, K, V, radius, key_mask, scale=1.0
                 )
             except Exception:
                 local_out = None

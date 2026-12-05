@@ -5,6 +5,19 @@ import torch.nn as nn
 from transformers.modeling_outputs import SequenceClassifierOutput
 
 
+def bart_key_padding_mask(attention_mask):
+    """Normalize the BART encoder's binary or additive mask to [batch, keys]."""
+    if attention_mask is None:
+        return None
+    if attention_mask.dtype == torch.bool:
+        allowed = attention_mask
+    elif attention_mask.ndim == 2:
+        allowed = attention_mask > 0
+    else:
+        allowed = attention_mask >= 0
+    return allowed.reshape(allowed.size(0), -1, allowed.size(-1)).any(dim=1)
+
+
 def bart_first_token_pool(last_hidden: torch.Tensor) -> torch.Tensor:
     """Pool encoder position 0 ([CLS] / BOS slot used by LRA/RULER datasets)."""
     return last_hidden[:, 0, :]

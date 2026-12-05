@@ -1,23 +1,27 @@
 \relax 
+\catcode 95\active
 \providecommand\hyper@newdestlabel[2]{}
 \providecommand\HyField@AuxAddToFields[1]{}
 \providecommand\HyField@AuxAddToCoFields[2]{}
-\catcode 95\active
 \citation{vaswani2017attention}
+\citation{dao2022flashattention}
 \citation{zaheer2020bigbird}
 \citation{child2019sparse}
-\citation{beltagy2020longformer}
 \citation{zaheer2020bigbird}
+\citation{beltagy2020longformer}
 \citation{xiao2024streamingllm}
 \citation{zhang2023h2o}
 \citation{li2024snapkv}
-\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{4}{section.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{4}{section.2}\protected@file@percent }
-\newlabel{sec:related}{{2}{4}{Related Work}{section.2}{}}
-\@writefile{toc}{\contentsline {paragraph}{Fixed sparse patterns.}{4}{section*.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Attention sinks and streaming.}{4}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{3}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{3}{section.2}\protected@file@percent }
+\newlabel{sec:related}{{2}{3}{Related Work}{section.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Fixed sparse patterns.}{3}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Attention sinks and streaming.}{3}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{KV-cache selection.}{3}{section*.4}\protected@file@percent }
 \citation{jiang2024minference}
 \citation{deepseek2025v32}
+\citation{kubicek2026lsa}
+\citation{lufkin2026zha}
 \citation{yuan2025nsa}
 \citation{lu2025moba}
 \citation{kitaev2020reformer}
@@ -26,205 +30,201 @@
 \citation{kim2021tokenpruning}
 \citation{carbonell1998mmr}
 \citation{lin2011submodular}
-\@writefile{toc}{\contentsline {paragraph}{KV-cache selection.}{5}{section*.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Sparse prefill.}{5}{section*.5}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Trainable sparse attention.}{5}{section*.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Techniques from our encoder prototypes.}{5}{section*.7}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {3}Method}{5}{section.3}\protected@file@percent }
-\newlabel{sec:methodology}{{3}{5}{Method}{section.3}{}}
-\newlabel{sec:method}{{3}{5}{Method}{section.3}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Bigger Bird v3}{5}{subsection.3.1}\protected@file@percent }
-\newlabel{exp:bb-v3}{{3.1}{5}{Bigger Bird v3}{subsection.3.1}{}}
-\newlabel{sec:method-v3}{{3.1}{5}{Bigger Bird v3}{subsection.3.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Sparse prefill.}{4}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Trainable sparse attention.}{4}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Techniques from our encoder prototypes.}{4}{section*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Method}{4}{section.3}\protected@file@percent }
+\newlabel{sec:methodology}{{3}{4}{Method}{section.3}{}}
+\newlabel{sec:method}{{3}{4}{Method}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Bigger Bird v3}{4}{subsection.3.1}\protected@file@percent }
+\newlabel{exp:bb-v3}{{3.1}{4}{Bigger Bird v3}{subsection.3.1}{}}
+\newlabel{sec:method-v3}{{3.1}{4}{Bigger Bird v3}{subsection.3.1}{}}
 \citation{lewis2020bart}
-\citation{deepseek2024v3}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Prior architecture search}{6}{subsection.3.2}\protected@file@percent }
-\newlabel{sec:architectures}{{3.2}{6}{Prior architecture search}{subsection.3.2}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Taxonomy of evaluated attention mechanisms (Experiments~0--21 and Bigger Bird v3).}}{6}{table.caption.8}\protected@file@percent }
-\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
-\newlabel{tab:taxonomy}{{1}{6}{Taxonomy of evaluated attention mechanisms (Experiments~0--21 and Bigger Bird v3)}{table.caption.8}{}}
-\newlabel{exp:baseline}{{3.2}{6}{Experiment 0: Dense Baseline}{section*.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Prior architecture search}{5}{subsection.3.2}\protected@file@percent }
+\newlabel{sec:architectures}{{3.2}{5}{Prior architecture search}{subsection.3.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Taxonomy of evaluated attention mechanisms (Experiments~0--21 and Bigger Bird v3).}}{5}{table.1}\protected@file@percent }
+\newlabel{tab:taxonomy}{{1}{5}{Taxonomy of evaluated attention mechanisms (Experiments~0--21 and Bigger Bird v3)}{table.1}{}}
+\newlabel{exp:baseline}{{3.2}{5}{Experiment 0: Dense Baseline}{section*.8}{}}
+\citation{deepseek2025v32}
 \citation{qin2024lightning}
 \citation{carbonell1998mmr}
-\newlabel{exp:deepseek}{{3.2}{7}{Experiment 1: DeepSeek Top-k Routing}{section*.10}{}}
-\newlabel{exp:lightning}{{3.2}{7}{Experiment 2: Lightning Hybrid}{section*.11}{}}
-\newlabel{exp:dynglobal}{{3.2}{7}{Experiment 3: Dynamic Global Tokens}{section*.12}{}}
-\newlabel{exp:pbs}{{3.2}{7}{Experiment 4: PBS Attention}{section*.13}{}}
-\newlabel{exp:unified-bb}{{3.2}{7}{Experiment 5: Unified Bigger Bird (BART backbone)}{section*.14}{}}
-\newlabel{exp:deepseekpbs}{{3.2}{7}{Experiment 6: DeepSeek + PBS Hybrid}{section*.15}{}}
-\citation{goyal2020powerbert,kim2021tokenpruning}
+\newlabel{exp:deepseek}{{3.2}{6}{Experiment 1: DeepSeek Top-k Routing}{section*.9}{}}
+\newlabel{exp:lightning}{{3.2}{6}{Experiment 2: Lightning Hybrid}{section*.10}{}}
+\newlabel{exp:dynglobal}{{3.2}{6}{Experiment 3: Dynamic Global Tokens}{section*.11}{}}
+\newlabel{exp:pbs}{{3.2}{6}{Experiment 4: PBS Attention}{section*.12}{}}
+\newlabel{exp:unified-bb}{{3.2}{6}{Experiment 5: Unified Bigger Bird (BART backbone)}{section*.13}{}}
 \citation{leviathan2023speculative}
 \citation{ainslie2023gqa}
 \citation{yuan2025nsa}
-\newlabel{exp:layer-adaptive}{{3.2}{8}{Experiment 7: Layer-Adaptive Sparsity}{section*.16}{}}
-\newlabel{exp:token-drop}{{3.2}{8}{Experiment 8: Token Dropping}{section*.17}{}}
-\newlabel{exp:speculation}{{3.2}{8}{Experiment 9: Attention Speculation}{section*.18}{}}
-\newlabel{exp:gqa}{{3.2}{8}{Experiment 10: Grouped-Query Sparse Attention}{section*.19}{}}
-\newlabel{exp:nsa}{{3.2}{8}{Experiment 11: Native Sparse Attention (NSA)}{section*.20}{}}
+\newlabel{exp:deepseekpbs}{{3.2}{7}{Experiment 6: DeepSeek + PBS Hybrid}{section*.14}{}}
+\newlabel{exp:layer-adaptive}{{3.2}{7}{Experiment 7: Layer-Adaptive Sparsity}{section*.15}{}}
+\newlabel{exp:token-drop}{{3.2}{7}{Experiment 8: Token Dropping}{section*.16}{}}
+\newlabel{exp:speculation}{{3.2}{7}{Experiment 9: Attention Speculation}{section*.17}{}}
+\newlabel{exp:gqa}{{3.2}{7}{Experiment 10: Grouped-Query Sparse Attention}{section*.18}{}}
+\newlabel{exp:nsa}{{3.2}{7}{Experiment 11: Native Sparse Attention (NSA)}{section*.19}{}}
+\newlabel{exp:s2hhst}{{3.2}{7}{Experiment 12: S2-HHST}{section*.20}{}}
 \citation{zaheer2020bigbird}
 \citation{lin2011submodular}
-\newlabel{exp:s2hhst}{{3.2}{9}{Experiment 12: S2-HHST}{section*.21}{}}
-\newlabel{exp:dynamic-context}{{3.2}{9}{Experiment 13: Dynamic Context}{section*.22}{}}
-\newlabel{exp:token-drop-deepseek}{{3.2}{9}{Experiment 14: Token Drop + DeepSeek Routing}{section*.23}{}}
 \citation{zaheer2020bigbird}
-\newlabel{exp:proper-bb}{{3.2}{10}{Experiment 15: Proper Bigger Bird (BigBird-RoBERTa backbone)}{section*.24}{}}
-\newlabel{exp:bigbird-family}{{3.2}{10}{BigBird-Family Ablation}{section*.25}{}}
+\newlabel{exp:dynamic-context}{{3.2}{8}{Experiment 13: Dynamic Context}{section*.21}{}}
+\newlabel{exp:token-drop-deepseek}{{3.2}{8}{Experiment 14: Token Drop + DeepSeek Routing}{section*.22}{}}
+\newlabel{exp:proper-bb}{{3.2}{8}{Experiment 15: Proper Bigger Bird (BigBird-RoBERTa backbone)}{section*.23}{}}
+\newlabel{exp:bigbird-family}{{3.2}{8}{BigBird-Family Ablation}{section*.24}{}}
 \citation{Guo_2025}
 \citation{rando2025longcodebenchevaluatingcodingllms}
 \citation{zhang-etal-2024-bench}
 \citation{bai-etal-2025-longbench}
 \citation{hsieh2024ruler}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Experimental Setup}{9}{section.4}\protected@file@percent }
+\newlabel{sec:setup}{{4}{9}{Experimental Setup}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Objectives}{9}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:objectives}{{4.1}{9}{Objectives}{subsection.4.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Evaluation suites}{9}{subsection.4.2}\protected@file@percent }
+\newlabel{sec:dataset}{{4.2}{9}{Evaluation suites}{subsection.4.2}{}}
 \citation{rando2025longcodebenchevaluatingcodingllms}
 \citation{zhang-etal-2024-bench}
 \citation{bai-etal-2025-longbench}
 \citation{maas2011imdb}
 \citation{tay2021lra}
-\@writefile{toc}{\contentsline {section}{\numberline {4}Experimental Setup}{12}{section.4}\protected@file@percent }
-\newlabel{sec:setup}{{4}{12}{Experimental Setup}{section.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Objectives}{12}{subsection.4.1}\protected@file@percent }
-\newlabel{sec:objectives}{{4.1}{12}{Objectives}{subsection.4.1}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Evaluation suites}{12}{subsection.4.2}\protected@file@percent }
-\newlabel{sec:dataset}{{4.2}{12}{Evaluation suites}{subsection.4.2}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Long-context evaluation suites. All items are four-way multiple choice (chance $=25\%$). Prompts are capped at 130K tokens and middle-truncated beyond the cap. Mean tokens is the prompt length after truncation.}}{13}{table.caption.32}\protected@file@percent }
-\newlabel{tab:suites}{{2}{13}{Long-context evaluation suites. All items are four-way multiple choice (chance $=25\%$). Prompts are capped at 130K tokens and middle-truncated beyond the cap. Mean tokens is the prompt length after truncation}{table.caption.32}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Experimental Protocol}{13}{subsection.4.3}\protected@file@percent }
-\newlabel{sec:protocol}{{4.3}{13}{Experimental Protocol}{subsection.4.3}{}}
-\@writefile{toc}{\contentsline {paragraph}{Current R1 protocol.}{13}{section*.33}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Developmental encoder protocol.}{13}{section*.34}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}Metrics}{14}{subsection.4.4}\protected@file@percent }
-\newlabel{sec:metrics}{{4.4}{14}{Metrics}{subsection.4.4}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Metrics used in this report.}}{14}{table.caption.35}\protected@file@percent }
-\newlabel{tab:metrics}{{3}{14}{Metrics used in this report}{table.caption.35}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {5}Results}{14}{section.5}\protected@file@percent }
-\newlabel{sec:results}{{5}{14}{Results}{section.5}{}}
-\newlabel{sec:r1-benchmark}{{5}{14}{Results}{section.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Matched R1 long-context benchmarks}{14}{subsection.5.1}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Matched R1 benchmark: dense vs.\ Bigger Bird v3 (H100 80~GB, BF16, 130K prompt cap). Prefill ratio is mean dense time / mean BB time; above $1\times $ favors Bigger Bird.}}{15}{table.caption.36}\protected@file@percent }
-\newlabel{tab:r1-benchmark}{{4}{15}{Matched R1 benchmark: dense vs.\ Bigger Bird v3 (H100 80~GB, BF16, 130K prompt cap). Prefill ratio is mean dense time / mean BB time; above $1\times $ favors Bigger Bird}{table.caption.36}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces KV eviction arm (\texttt  {bb\_evict64k}: sink 64 + window 16{,}384 + up to 65{,}536 extra selected middle positions). Eviction is applied after prefill logits, so first-token QA matches BB v3 by construction.}}{15}{table.caption.37}\protected@file@percent }
-\newlabel{tab:r1-evict}{{5}{15}{KV eviction arm (\texttt {bb\_evict64k}: sink 64 + window 16{,}384 + up to 65{,}536 extra selected middle positions). Eviction is applied after prefill logits, so first-token QA matches BB v3 by construction}{table.caption.37}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}One-million-token evaluations}{15}{subsection.5.2}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces One-million-token paired evaluations. LongCodeQA: same H100, BF16, identical untruncated prompts; paired $p=0.625$. RULER: dense on B200 (CPU-offloaded KV) vs.\ BB on H100, so no fair prefill ratio.}}{15}{table.caption.38}\protected@file@percent }
-\newlabel{tab:1m-evals}{{6}{15}{One-million-token paired evaluations. LongCodeQA: same H100, BF16, identical untruncated prompts; paired $p=0.625$. RULER: dense on B200 (CPU-offloaded KV) vs.\ BB on H100, so no fair prefill ratio}{table.caption.38}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Exp~21 held-out fact retention near 1M tokens (25 prompts, 4 facts each). No dense BF16 full-cache quality baseline; decode values are estimates.}}{16}{table.caption.39}\protected@file@percent }
-\newlabel{tab:1m-exp21}{{7}{16}{Exp~21 held-out fact retention near 1M tokens (25 prompts, 4 facts each). No dense BF16 full-cache quality baseline; decode values are estimates}{table.caption.39}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Earlier project screening experiments}{16}{subsection.5.3}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {8}{\ignorespaces Pre-v3 prototype screening on synthetic needle retrieval (30 examples). Relative $=$ last-digit accuracy / dense 30/30. Rows marked ``each'' apply the listed score to every named experiment. Development record, not a fair ranking of published methods.}}{16}{table.caption.40}\protected@file@percent }
-\newlabel{tab:screening}{{8}{16}{Pre-v3 prototype screening on synthetic needle retrieval (30 examples). Relative $=$ last-digit accuracy / dense 30/30. Rows marked ``each'' apply the listed score to every named experiment. Development record, not a fair ranking of published methods}{table.caption.40}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {9}{\ignorespaces Bigger Bird v3 synthetic NIAH confirmation (Modal; exact-match scoring; depth 0.5 unless noted). Final config: \texttt  {sink=64}, \texttt  {window=16384}, \texttt  {vertical=512}, \texttt  {exact\_tail=256}. Prompts 0--5 at $\sim $127K were used in tuning; held-out is prompts 6--29.}}{16}{table.caption.41}\protected@file@percent }
-\newlabel{tab:v3-niah}{{9}{16}{Bigger Bird v3 synthetic NIAH confirmation (Modal; exact-match scoring; depth 0.5 unless noted). Final config: \texttt {sink=64}, \texttt {window=16384}, \texttt {vertical=512}, \texttt {exact\_tail=256}. Prompts 0--5 at $\sim $127K were used in tuning; held-out is prompts 6--29}{table.caption.41}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {10}{\ignorespaces Why Exp~19 underperformed relative to v3: matched tuning-set prompts at $\sim $127K (depth 0.5, $n{=}6$). Exact-tail ablation uses a 4K window; final v3 uses the 16K window.}}{17}{table.caption.42}\protected@file@percent }
-\newlabel{tab:v3-ablate}{{10}{17}{Why Exp~19 underperformed relative to v3: matched tuning-set prompts at $\sim $127K (depth 0.5, $n{=}6$). Exact-tail ablation uses a 4K window; final v3 uses the 16K window}{table.caption.42}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {6}Developmental Encoder Experiments}{17}{section.6}\protected@file@percent }
-\newlabel{sec:developmental}{{6}{17}{Developmental Encoder Experiments}{section.6}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}Per-architecture outcomes}{17}{subsection.6.1}\protected@file@percent }
-\newlabel{sec:dev-outcomes}{{6.1}{17}{Per-architecture outcomes}{subsection.6.1}{}}
-\@writefile{toc}{\contentsline {paragraph}{Learned routers were fast but unstable.}{17}{section*.43}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Kernel speedups did not carry over end to end.}{17}{section*.44}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Shortening the sequence saved the most resources.}{18}{section*.45}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{The first Bigger Bird preserved quality but was costly.}{18}{section*.46}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {11}{\ignorespaces Encoder-scale prototypes on IMDb (single runs). Kernel speedups are isolated attention time relative to dense. ``Collapse'' means majority-class prediction (F1 = 0). Per-length results are in Table~\ref {tab:app-imdb}.}}{18}{table.caption.47}\protected@file@percent }
-\newlabel{tab:dev-summary}{{11}{18}{Encoder-scale prototypes on IMDb (single runs). Kernel speedups are isolated attention time relative to dense. ``Collapse'' means majority-class prediction (F1 = 0). Per-length results are in Table~\ref {tab:app-imdb}}{table.caption.47}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Highlighted models and early scaling plots}{19}{subsection.6.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.3}Log-Log Attention Forward Time}{19}{subsection.6.3}\protected@file@percent }
-\newlabel{sec:loglog}{{6.3}{19}{Log-Log Attention Forward Time}{subsection.6.3}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.4}Linear Scale on Short and Long Sequences}{19}{subsection.6.4}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Log--log attention-kernel time for four experiments: Dense Baseline (0), Bigger Bird Unified (5), Layer-Adaptive Sparsity (7), and Token Dropping (8). Layer-Adaptive, Token Dropping, and the dense baseline extend to 32{,}768 tokens; the dense baseline OOMs at that length. Dynamic Context (13) is absent because it was not included in the kernel benchmark; it appears in the efficiency figures (Figure~\ref {fig:efficiency}). Kernel times for all other experiments appear in Table~\ref {tab:app-kernel}.}}{20}{figure.caption.48}\protected@file@percent }
-\newlabel{fig:loglog}{{1}{20}{Log--log attention-kernel time for four experiments: Dense Baseline (0), Bigger Bird Unified (5), Layer-Adaptive Sparsity (7), and Token Dropping (8). Layer-Adaptive, Token Dropping, and the dense baseline extend to 32{,}768 tokens; the dense baseline OOMs at that length. Dynamic Context (13) is absent because it was not included in the kernel benchmark; it appears in the efficiency figures (Figure~\ref {fig:efficiency}). Kernel times for all other experiments appear in Table~\ref {tab:app-kernel}}{figure.caption.48}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {12}{\ignorespaces Attention-forward time (ms) across nearly the full tested range, log-scaled sequence length. OOM denotes an out-of-memory failure.}}{21}{table.caption.49}\protected@file@percent }
-\newlabel{tab:loglog}{{12}{21}{Attention-forward time (ms) across nearly the full tested range, log-scaled sequence length. OOM denotes an out-of-memory failure}{table.caption.49}{}}
-\newlabel{fig:linshort}{{2a}{21}{Short sequences (128--512 tokens)}{figure.caption.50}{}}
-\newlabel{sub@fig:linshort}{{a}{21}{Short sequences (128--512 tokens)}{figure.caption.50}{}}
-\newlabel{fig:linlong}{{2b}{21}{Long sequences (1024--4096 tokens)}{figure.caption.50}{}}
-\newlabel{sub@fig:linlong}{{b}{21}{Long sequences (1024--4096 tokens)}{figure.caption.50}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Attention-kernel time on a linear scale for Dense Baseline (0), Bigger Bird Unified (5), Layer-Adaptive Sparsity (7), and Token Dropping (8). Dynamic Context (13) has no kernel benchmark and is omitted from these panels; it appears in Figure~\ref {fig:efficiency}. Kernel times for all other experiments appear in Table~\ref {tab:app-kernel}.}}{21}{figure.caption.50}\protected@file@percent }
-\newlabel{fig:linear}{{2}{21}{Attention-kernel time on a linear scale for Dense Baseline (0), Bigger Bird Unified (5), Layer-Adaptive Sparsity (7), and Token Dropping (8). Dynamic Context (13) has no kernel benchmark and is omitted from these panels; it appears in Figure~\ref {fig:efficiency}. Kernel times for all other experiments appear in Table~\ref {tab:app-kernel}}{figure.caption.50}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.5}Efficiency Metrics: F1, Latency, Memory, and Training Time}{21}{subsection.6.5}\protected@file@percent }
-\newlabel{sec:efficiency}{{6.5}{21}{Efficiency Metrics: F1, Latency, Memory, and Training Time}{subsection.6.5}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {13}{\ignorespaces Attention-forward time (ms), short sequences (128--512 tokens), linear scale.}}{22}{table.caption.51}\protected@file@percent }
-\newlabel{tab:short}{{13}{22}{Attention-forward time (ms), short sequences (128--512 tokens), linear scale}{table.caption.51}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {14}{\ignorespaces Attention-forward time (ms), long sequences (1024--4096 tokens), linear scale.}}{22}{table.caption.52}\protected@file@percent }
-\newlabel{tab:long}{{14}{22}{Attention-forward time (ms), long sequences (1024--4096 tokens), linear scale}{table.caption.52}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {15}{\ignorespaces Dense baseline (Experiment 0): IMDb efficiency by sequence length.}}{22}{table.caption.54}\protected@file@percent }
-\newlabel{tab:eff-baseline}{{15}{22}{Dense baseline (Experiment 0): IMDb efficiency by sequence length}{table.caption.54}{}}
-\newlabel{fig:f1seq}{{3a}{23}{IMDb F1 vs sequence length}{figure.caption.53}{}}
-\newlabel{sub@fig:f1seq}{{a}{23}{IMDb F1 vs sequence length}{figure.caption.53}{}}
-\newlabel{fig:latseq}{{3b}{23}{Inference latency vs sequence length}{figure.caption.53}{}}
-\newlabel{sub@fig:latseq}{{b}{23}{Inference latency vs sequence length}{figure.caption.53}{}}
-\newlabel{fig:memseq}{{3c}{23}{Peak device memory vs sequence length}{figure.caption.53}{}}
-\newlabel{sub@fig:memseq}{{c}{23}{Peak device memory vs sequence length}{figure.caption.53}{}}
-\newlabel{fig:trainseq}{{3d}{23}{Training time vs sequence length}{figure.caption.53}{}}
-\newlabel{sub@fig:trainseq}{{d}{23}{Training time vs sequence length}{figure.caption.53}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces IMDb task-level efficiency for the four highlighted experiments: Dense Baseline (0), Bigger Bird Unified (5), and the two top-performing alternatives by overall score: Dynamic Context (13) and Token Dropping (8). Overall score is the mean of six normalized axes --- F1, accuracy, inference speed, memory efficiency, training efficiency, and sparsity --- averaged across all recorded sequence lengths. Full results for all remaining experiments appear in Table~\ref {tab:app-imdb}.}}{23}{figure.caption.53}\protected@file@percent }
-\newlabel{fig:efficiency}{{3}{23}{IMDb task-level efficiency for the four highlighted experiments: Dense Baseline (0), Bigger Bird Unified (5), and the two top-performing alternatives by overall score: Dynamic Context (13) and Token Dropping (8). Overall score is the mean of six normalized axes --- F1, accuracy, inference speed, memory efficiency, training efficiency, and sparsity --- averaged across all recorded sequence lengths. Full results for all remaining experiments appear in Table~\ref {tab:app-imdb}}{figure.caption.53}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {16}{\ignorespaces DeepSeek Top-k (Experiment 1): IMDb efficiency by sequence length.}}{23}{table.caption.55}\protected@file@percent }
-\newlabel{tab:eff-deepseek}{{16}{23}{DeepSeek Top-k (Experiment 1): IMDb efficiency by sequence length}{table.caption.55}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {17}{\ignorespaces Layer-Adaptive Sparsity (Experiment 7): IMDb efficiency by sequence length.}}{24}{table.caption.56}\protected@file@percent }
-\newlabel{tab:eff-layeradaptive}{{17}{24}{Layer-Adaptive Sparsity (Experiment 7): IMDb efficiency by sequence length}{table.caption.56}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {18}{\ignorespaces Token Dropping (Experiment 8): IMDb efficiency by sequence length.}}{24}{table.caption.57}\protected@file@percent }
-\newlabel{tab:eff-tokendrop}{{18}{24}{Token Dropping (Experiment 8): IMDb efficiency by sequence length}{table.caption.57}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {19}{\ignorespaces Dynamic Context (Experiment 13): IMDb efficiency by sequence length.}}{25}{table.caption.58}\protected@file@percent }
-\newlabel{tab:eff-dynamiccontext}{{19}{25}{Dynamic Context (Experiment 13): IMDb efficiency by sequence length}{table.caption.58}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {20}{\ignorespaces IMDb quality at sequence length 1024.}}{25}{table.caption.59}\protected@file@percent }
-\newlabel{tab:quality-1024}{{20}{25}{IMDb quality at sequence length 1024}{table.caption.59}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Long-context evaluation suites. All items are four-way multiple choice (chance $=25\%$). Prompts are capped at 130K tokens and middle-truncated beyond the cap. Mean tokens is the prompt length after truncation.}}{10}{table.2}\protected@file@percent }
+\newlabel{tab:suites}{{2}{10}{Long-context evaluation suites. All items are four-way multiple choice (chance $=25\%$). Prompts are capped at 130K tokens and middle-truncated beyond the cap. Mean tokens is the prompt length after truncation}{table.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Experimental Protocol}{10}{subsection.4.3}\protected@file@percent }
+\newlabel{sec:protocol}{{4.3}{10}{Experimental Protocol}{subsection.4.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Matched R1 runs.}{10}{section*.31}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{1M-bucket pilot.}{10}{section*.32}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Encoder experiments.}{10}{section*.33}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}Metrics}{11}{subsection.4.4}\protected@file@percent }
+\newlabel{sec:metrics}{{4.4}{11}{Metrics}{subsection.4.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Metrics used in this report.}}{11}{table.3}\protected@file@percent }
+\newlabel{tab:metrics}{{3}{11}{Metrics used in this report}{table.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Results}{11}{section.5}\protected@file@percent }
+\newlabel{sec:results}{{5}{11}{Results}{section.5}{}}
+\newlabel{sec:r1-benchmark}{{5}{11}{Results}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Matched R1 long-context benchmarks}{11}{subsection.5.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Matched R1 results on H100 80~GB in BF16. The prompt cap was 130K. The prefill ratio divides mean dense time by mean Bigger Bird time.}}{11}{table.4}\protected@file@percent }
+\newlabel{tab:r1-benchmark}{{4}{11}{Matched R1 results on H100 80~GB in BF16. The prompt cap was 130K. The prefill ratio divides mean dense time by mean Bigger Bird time}{table.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces R1 decode time and mean peak allocation. Peak allocation encompasses prefill and the 16-step decode probe.}}{12}{table.5}\protected@file@percent }
+\newlabel{tab:r1-decode}{{5}{12}{R1 decode time and mean peak allocation. Peak allocation encompasses prefill and the 16-step decode probe}{table.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces KV eviction arm (\texttt  {bb\_evict64k}: sink 64 + window 16{,}384 + up to 65{,}536 extra selected middle positions). Eviction leaves prefill attention outputs unchanged, so first-token QA matches BB v3 by construction.}}{12}{table.6}\protected@file@percent }
+\newlabel{tab:r1-evict}{{6}{12}{KV eviction arm (\texttt {bb\_evict64k}: sink 64 + window 16{,}384 + up to 65{,}536 extra selected middle positions). Eviction leaves prefill attention outputs unchanged, so first-token QA matches BB v3 by construction}{table.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}One-million-token evaluations}{12}{subsection.5.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces One-million-token paired evaluations. LongCodeQA: same H100, BF16, identical untruncated prompts; paired $p=0.625$. RULER: dense on B200 (CPU-offloaded KV) vs.\ BB on H100, so no fair prefill ratio.}}{12}{table.7}\protected@file@percent }
+\newlabel{tab:1m-evals}{{7}{12}{One-million-token paired evaluations. LongCodeQA: same H100, BF16, identical untruncated prompts; paired $p=0.625$. RULER: dense on B200 (CPU-offloaded KV) vs.\ BB on H100, so no fair prefill ratio}{table.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {8}{\ignorespaces Experiment~21 fact recall on H100 with Nemotron UltraLong 8B (25 prompts, four facts each). The table gives measured prefill medians. Dense BF16 full-cache fact recall was unavailable.}}{13}{table.8}\protected@file@percent }
+\newlabel{tab:1m-exp21}{{8}{13}{Experiment~21 fact recall on H100 with Nemotron UltraLong 8B (25 prompts, four facts each). The table gives measured prefill medians. Dense BF16 full-cache fact recall was unavailable}{table.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Earlier project screening experiments}{13}{subsection.5.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {9}{\ignorespaces Pre-v3 prototype screening on synthetic needle retrieval (30 examples). Relative $=$ last-digit accuracy / dense 30/30. Rows marked ``each'' apply the listed score to every named experiment. Development record, not a fair ranking of published methods.}}{13}{table.9}\protected@file@percent }
+\newlabel{tab:screening}{{9}{13}{Pre-v3 prototype screening on synthetic needle retrieval (30 examples). Relative $=$ last-digit accuracy / dense 30/30. Rows marked ``each'' apply the listed score to every named experiment. Development record, not a fair ranking of published methods}{table.9}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {10}{\ignorespaces Bigger Bird v3 synthetic NIAH confirmation (Modal; exact-match scoring; depth 0.5 unless noted). Final config: \texttt  {sink=64}, \texttt  {window=16384}, \texttt  {vertical=512}, \texttt  {exact\_tail=256}. Prompts 0--5 at $\sim $127K were used in tuning; held-out is prompts 6--29.}}{13}{table.10}\protected@file@percent }
+\newlabel{tab:v3-niah}{{10}{13}{Bigger Bird v3 synthetic NIAH confirmation (Modal; exact-match scoring; depth 0.5 unless noted). Final config: \texttt {sink=64}, \texttt {window=16384}, \texttt {vertical=512}, \texttt {exact\_tail=256}. Prompts 0--5 at $\sim $127K were used in tuning; held-out is prompts 6--29}{table.10}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {11}{\ignorespaces Earlier Flash prototype and v3 tail ablation on matched tuning-set prompts at $\sim $127K (depth 0.5, $n{=}6$). Exact-tail ablation uses a 4K window; final v3 uses the 16K window.}}{14}{table.11}\protected@file@percent }
+\newlabel{tab:v3-ablate}{{11}{14}{Earlier Flash prototype and v3 tail ablation on matched tuning-set prompts at $\sim $127K (depth 0.5, $n{=}6$). Exact-tail ablation uses a 4K window; final v3 uses the 16K window}{table.11}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Developmental Encoder Experiments}{14}{section.6}\protected@file@percent }
+\newlabel{sec:developmental}{{6}{14}{Developmental Encoder Experiments}{section.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}Per-architecture outcomes}{14}{subsection.6.1}\protected@file@percent }
+\newlabel{sec:dev-outcomes}{{6.1}{14}{Per-architecture outcomes}{subsection.6.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Learned routers.}{14}{section*.34}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Kernel and model latency.}{14}{section*.35}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Token budgets.}{14}{section*.36}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Unified Bigger Bird.}{15}{section*.37}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {12}{\ignorespaces Historical encoder prototypes. Kernel ratios compare isolated forward passes. F1 and related metrics come from individual runs.}}{15}{table.12}\protected@file@percent }
+\newlabel{tab:dev-summary}{{12}{15}{Historical encoder prototypes. Kernel ratios compare isolated forward passes. F1 and related metrics come from individual runs}{table.12}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Isolated attention timing}{15}{subsection.6.2}\protected@file@percent }
+\newlabel{sec:loglog}{{6.2}{15}{Isolated attention timing}{subsection.6.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Isolated attention forward time. We timed batches of four through 4{,}096 tokens and batches of one from 8{,}192 tokens onward. Dense ran out of memory at 32{,}768 tokens.}}{16}{figure.1}\protected@file@percent }
+\newlabel{fig:loglog}{{1}{16}{Isolated attention forward time. We timed batches of four through 4{,}096 tokens and batches of one from 8{,}192 tokens onward. Dense ran out of memory at 32{,}768 tokens}{figure.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {13}{\ignorespaces Isolated attention time in ms per batch. Batch size changes at 8{,}192 tokens. OOM means the run ran out of memory.}}{16}{table.13}\protected@file@percent }
+\newlabel{tab:loglog}{{13}{16}{Isolated attention time in ms per batch. Batch size changes at 8{,}192 tokens. OOM means the run ran out of memory}{table.13}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.3}Efficiency Metrics: F1, Latency, Memory, and Training Time}{16}{subsection.6.3}\protected@file@percent }
+\newlabel{sec:efficiency}{{6.3}{16}{Efficiency Metrics: F1, Latency, Memory, and Training Time}{subsection.6.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {14}{\ignorespaces Isolated attention time for shorter inputs (128--512 tokens), in ms per batch of four.}}{17}{table.14}\protected@file@percent }
+\newlabel{tab:short}{{14}{17}{Isolated attention time for shorter inputs (128--512 tokens), in ms per batch of four}{table.14}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15}{\ignorespaces Isolated attention time for longer inputs (1{,}024--4{,}096 tokens), in ms per batch of four. The Token Drop entry times a dense module without token removal.}}{17}{table.15}\protected@file@percent }
+\newlabel{tab:long}{{15}{17}{Isolated attention time for longer inputs (1{,}024--4{,}096 tokens), in ms per batch of four. The Token Drop entry times a dense module without token removal}{table.15}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {16}{\ignorespaces Dense baseline (Experiment 0): IMDb efficiency by sequence length.}}{17}{table.16}\protected@file@percent }
+\newlabel{tab:eff-baseline}{{16}{17}{Dense baseline (Experiment 0): IMDb efficiency by sequence length}{table.16}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces IMDb runs from Tables~\ref {tab:eff-baseline}--\ref {tab:eff-dynamiccontext}. Each point is one run at the stated token cap. Gaps mark unavailable measurements or OOMs.}}{18}{figure.2}\protected@file@percent }
+\newlabel{fig:efficiency}{{2}{18}{IMDb runs from Tables~\ref {tab:eff-baseline}--\ref {tab:eff-dynamiccontext}. Each point is one run at the stated token cap. Gaps mark unavailable measurements or OOMs}{figure.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {17}{\ignorespaces DeepSeek Top-k (Experiment 1): IMDb efficiency by sequence length.}}{18}{table.17}\protected@file@percent }
+\newlabel{tab:eff-deepseek}{{17}{18}{DeepSeek Top-k (Experiment 1): IMDb efficiency by sequence length}{table.17}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {18}{\ignorespaces Layer-Adaptive Sparsity (Experiment 7): IMDb efficiency by sequence length.}}{19}{table.18}\protected@file@percent }
+\newlabel{tab:eff-layeradaptive}{{18}{19}{Layer-Adaptive Sparsity (Experiment 7): IMDb efficiency by sequence length}{table.18}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {19}{\ignorespaces Token Dropping (Experiment 8): IMDb efficiency by sequence length.}}{19}{table.19}\protected@file@percent }
+\newlabel{tab:eff-tokendrop}{{19}{19}{Token Dropping (Experiment 8): IMDb efficiency by sequence length}{table.19}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {20}{\ignorespaces Dynamic Context (Experiment 13): IMDb efficiency by sequence length.}}{19}{table.20}\protected@file@percent }
+\newlabel{tab:eff-dynamiccontext}{{20}{19}{Dynamic Context (Experiment 13): IMDb efficiency by sequence length}{table.20}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {21}{\ignorespaces IMDb classification scores at a 1{,}024-token cap. Training and padding varied across runs.}}{19}{table.21}\protected@file@percent }
+\newlabel{tab:quality-1024}{{21}{19}{IMDb classification scores at a 1{,}024-token cap. Training and padding varied across runs}{table.21}{}}
 \citation{zaheer2020bigbird}
-\@writefile{lot}{\contentsline {table}{\numberline {21}{\ignorespaces Representative quality--efficiency trade-offs relative to the dense baseline. Speedups above one are favorable; negative memory reduction denotes an increase.}}{26}{table.caption.60}\protected@file@percent }
-\newlabel{tab:tradeoffs}{{21}{26}{Representative quality--efficiency trade-offs relative to the dense baseline. Speedups above one are favorable; negative memory reduction denotes an increase}{table.caption.60}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.6}BigBird-family developmental comparison}{26}{subsection.6.6}\protected@file@percent }
-\newlabel{sec:bigbird-family-results}{{6.6}{26}{BigBird-family developmental comparison}{subsection.6.6}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces BigBird-family IMDb F1 at 768 tokens (left) and 8{,}000 tokens (right).}}{26}{figure.caption.61}\protected@file@percent }
-\newlabel{fig:bigbirdfamily}{{4}{26}{BigBird-family IMDb F1 at 768 tokens (left) and 8{,}000 tokens (right)}{figure.caption.61}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {22}{\ignorespaces BigBird-family IMDb results at 768 tokens (single runs).}}{27}{table.caption.62}\protected@file@percent }
-\newlabel{tab:bigbird-family}{{22}{27}{BigBird-family IMDb results at 768 tokens (single runs)}{table.caption.62}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {23}{\ignorespaces BigBird-family IMDb results at 8{,}000 tokens (single runs). No dense run was recorded at exactly this length.}}{27}{table.caption.63}\protected@file@percent }
-\newlabel{tab:bigbird-8000}{{23}{27}{BigBird-family IMDb results at 8{,}000 tokens (single runs). No dense run was recorded at exactly this length}{table.caption.63}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {7}Discussion}{27}{section.7}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {7.1}Empirical Synthesis and Design Trajectory}{27}{subsection.7.1}\protected@file@percent }
-\citation{vaswani2017attention}
-\citation{dao2022flashattention}
-\@writefile{toc}{\contentsline {subsection}{\numberline {7.2}Complexity and Break-Even Analysis}{28}{subsection.7.2}\protected@file@percent }
-\newlabel{eq:bb-comparisons}{{1}{28}{Complexity and Break-Even Analysis}{equation.1}{}}
-\citation{xiao2024streamingllm}
-\citation{zaheer2020bigbird}
-\citation{zaheer2020bigbird}
-\citation{yun2020connections}
-\citation{zaheer2020bigbird}
-\@writefile{toc}{\contentsline {subsection}{\numberline {7.3}Approximation Error and Expressivity Bounds}{29}{subsection.7.3}\protected@file@percent }
-\newlabel{eq:l1-mass-error}{{2}{29}{Approximation Error and Expressivity Bounds}{equation.2}{}}
-\newlabel{eq:l2-output-error}{{3}{29}{Approximation Error and Expressivity Bounds}{equation.3}{}}
-\citation{zaheer2020bigbird}
-\citation{perez2019turing}
-\@writefile{toc}{\contentsline {section}{\numberline {8}Limitations}{30}{section.8}\protected@file@percent }
-\newlabel{sec:limitations}{{8}{30}{Limitations}{section.8}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {9}Conclusions and Recommendations}{31}{section.9}\protected@file@percent }
-\newlabel{sec:conclusions}{{9}{31}{Conclusions and Recommendations}{section.9}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {22}{\ignorespaces Representative quality--efficiency trade-offs relative to the dense reference. Ratios describe the recorded runs and include differences in model paths and training. Negative memory reduction denotes an increase.}}{20}{table.22}\protected@file@percent }
+\newlabel{tab:tradeoffs}{{22}{20}{Representative quality--efficiency trade-offs relative to the dense reference. Ratios describe the recorded runs and include differences in model paths and training. Negative memory reduction denotes an increase}{table.22}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {23}{\ignorespaces Historical score-entry estimates and measured IMDb inference latency at the 4{,}096-token cap. The estimates use the archive's counting method.}}{20}{table.23}\protected@file@percent }
+\newlabel{tab:score-estimates}{{23}{20}{Historical score-entry estimates and measured IMDb inference latency at the 4{,}096-token cap. The estimates use the archive's counting method}{table.23}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.4}BigBird-family developmental comparison}{20}{subsection.6.4}\protected@file@percent }
+\newlabel{sec:bigbird-family-results}{{6.4}{20}{BigBird-family developmental comparison}{subsection.6.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces F1 for IMDb using BigBird family models at token limits of 768 (left) and 8{,}000 (right). The vertical axis displays the range around previously archived values.}}{20}{figure.3}\protected@file@percent }
+\newlabel{fig:bigbirdfamily}{{3}{20}{F1 for IMDb using BigBird family models at token limits of 768 (left) and 8{,}000 (right). The vertical axis displays the range around previously archived values}{figure.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {24}{\ignorespaces BigBird-family IMDb results at 768 tokens (single runs).}}{21}{table.24}\protected@file@percent }
+\newlabel{tab:bigbird-family}{{24}{21}{BigBird-family IMDb results at 768 tokens (single runs)}{table.24}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {25}{\ignorespaces BigBird-family IMDb results at 8{,}000 tokens (single runs). No dense run was recorded at exactly this length.}}{21}{table.25}\protected@file@percent }
+\newlabel{tab:bigbird-8000}{{25}{21}{BigBird-family IMDb results at 8{,}000 tokens (single runs). No dense run was recorded at exactly this length}{table.25}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Discussion}{21}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.1}Empirical Synthesis and Design Trajectory}{21}{subsection.7.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2}Attention work and approximation}{22}{subsection.7.2}\protected@file@percent }
+\newlabel{sec:attention-work}{{7.2}{22}{Attention work and approximation}{subsection.7.2}{}}
+\newlabel{eq:bb-comparisons}{{1}{22}{Attention work and approximation}{equation.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.3}Approximation Error for Fixed Attention Inputs}{22}{subsection.7.3}\protected@file@percent }
+\newlabel{eq:l1-mass-error}{{2}{22}{Approximation Error for Fixed Attention Inputs}{equation.2}{}}
+\newlabel{eq:l2-output-error}{{3}{22}{Approximation Error for Fixed Attention Inputs}{equation.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Limitations}{22}{section.8}\protected@file@percent }
+\newlabel{sec:limitations}{{8}{22}{Limitations}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9}Conclusions and Recommendations}{23}{section.9}\protected@file@percent }
+\newlabel{sec:conclusions}{{9}{23}{Conclusions and Recommendations}{section.9}{}}
 \bibstyle{IEEEtranN}
 \bibdata{references}
 \bibcite{vaswani2017attention}{{1}{2017}{{Vaswani et~al.}}{{Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez, Kaiser, and Polosukhin}}}
-\bibcite{zaheer2020bigbird}{{2}{2020}{{Zaheer et~al.}}{{Zaheer, Guruganesh, Dubey, Ainslie, Alberti, Ontanon, Pham, Ravula, Wang, Yang, and Ahmed}}}
-\bibcite{child2019sparse}{{3}{2019}{{Child et~al.}}{{Child, Gray, Radford, and Sutskever}}}
-\bibcite{beltagy2020longformer}{{4}{2020}{{Beltagy et~al.}}{{Beltagy, Peters, and Cohan}}}
-\bibcite{xiao2024streamingllm}{{5}{2024}{{Xiao et~al.}}{{Xiao, Tian, Chen, Han, and Lewis}}}
-\bibcite{yuan2025nsa}{{6}{2025}{{Yuan et~al.}}{{Yuan, Gao, Dai, Luo, Zhao, Zhang, Xie, Wei, Wang, Xiao, Wang, Ruan, Zhang, Liang, and Zeng}}}
-\bibcite{lu2025moba}{{7}{2025}{{Lu et~al.}}{{Lu, Jiang, Liu, Du, Jiang, Hong, Liu, He, Yuan, Wang, et~al.}}}
-\bibcite{kitaev2020reformer}{{8}{2020}{{Kitaev et~al.}}{{Kitaev, Kaiser, and Levskaya}}}
-\bibcite{roy2021routing}{{9}{2021}{{Roy et~al.}}{{Roy, Saffar, Vaswani, and Grangier}}}
-\bibcite{goyal2020powerbert}{{10}{2020}{{Goyal et~al.}}{{Goyal, Choudhury, Raje, Chakaravarthy, Sabharwal, and Verma}}}
-\bibcite{kim2021tokenpruning}{{11}{2021}{{Kim et~al.}}{{Kim, Shen, Thorsley, Gholami, Kwon, Hassoun, and Keutzer}}}
-\bibcite{carbonell1998mmr}{{12}{1998}{{Carbonell and Goldstein}}{{}}}
-\bibcite{lin2011submodular}{{13}{2011}{{Lin and Bilmes}}{{}}}
-\bibcite{lewis2020bart}{{14}{2020}{{Lewis et~al.}}{{Lewis, Liu, Goyal, Ghazvininejad, Mohamed, Levy, Stoyanov, and Zettlemoyer}}}
-\@writefile{toc}{\contentsline {section}{References}{32}{section.9}\protected@file@percent }
-\bibcite{deepseek2024v3}{{15}{2024}{{DeepSeek-AI}}{{}}}
-\bibcite{qin2024lightning}{{16}{2024}{{Qin et~al.}}{{Qin, Sun, Li, Shen, Sun, and Zhong}}}
-\bibcite{leviathan2023speculative}{{17}{2023}{{Leviathan et~al.}}{{Leviathan, Kalman, and Matias}}}
-\bibcite{ainslie2023gqa}{{18}{2023}{{Ainslie et~al.}}{{Ainslie, Lee-Thorp, de~Jong, Zemlyanskiy, Lebr{\'o}n, and Sanghai}}}
-\bibcite{hsieh2024ruler}{{19}{2024}{{Hsieh et~al.}}{{Hsieh, Sun, Kriman, Acharya, Rekesh, Jia, Zhang, and Ginsburg}}}
-\bibcite{maas2011imdb}{{20}{2011}{{Maas et~al.}}{{Maas, Daly, Pham, Huang, Ng, and Potts}}}
-\bibcite{tay2021lra}{{21}{2021}{{Tay et~al.}}{{Tay, Dehghani, Abnar, Shen, Bahri, Pham, Rao, Yang, Ruder, and Metzler}}}
-\@writefile{toc}{\contentsline {section}{Appendix: Developmental Encoder Full Tables}{34}{section*.65}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {24}{\ignorespaces Attention-kernel forward time (ms) for omitted experiments, 128--4096 tokens.}}{34}{table.caption.67}\protected@file@percent }
-\newlabel{tab:app-kernel}{{24}{34}{Attention-kernel forward time (ms) for omitted experiments, 128--4096 tokens}{table.caption.67}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {25}{\ignorespaces IMDb task-level results for all experiments not in the main figures.}}{34}{table.25}\protected@file@percent }
-\newlabel{tab:app-imdb}{{25}{34}{IMDb task-level results for all experiments not in the main figures}{table.25}{}}
-\gdef \@abspage@last{39}
+\bibcite{dao2022flashattention}{{2}{2022}{{Dao et~al.}}{{Dao, Fu, Ermon, Rudra, and R{\'e}}}}
+\bibcite{zaheer2020bigbird}{{3}{2020}{{Zaheer et~al.}}{{Zaheer, Guruganesh, Dubey, Ainslie, Alberti, Ontanon, Pham, Ravula, Wang, Yang, and Ahmed}}}
+\bibcite{child2019sparse}{{4}{2019}{{Child et~al.}}{{Child, Gray, Radford, and Sutskever}}}
+\bibcite{beltagy2020longformer}{{5}{2020}{{Beltagy et~al.}}{{Beltagy, Peters, and Cohan}}}
+\bibcite{xiao2024streamingllm}{{6}{2024}{{Xiao et~al.}}{{Xiao, Tian, Chen, Han, and Lewis}}}
+\bibcite{zhang2023h2o}{{7}{2023}{{Zhang et~al.}}{{Zhang, Sheng, Zhou, et~al.}}}
+\bibcite{li2024snapkv}{{8}{2024}{{Li et~al.}}{{Li, Huang, Yang, Venkitesh, Locatelli, Ye, Cai, Lewis, and Chen}}}
+\bibcite{jiang2024minference}{{9}{2024}{{Jiang et~al.}}{{Jiang, Li, Zhang, et~al.}}}
+\bibcite{deepseek2025v32}{{10}{2025}{{DeepSeek-AI}}{{}}}
+\bibcite{kubicek2026lsa}{{11}{2026}{{Kubicek et~al.}}{{Kubicek, Caciolai, Peng, et~al.}}}
+\bibcite{lufkin2026zha}{{12}{2026}{{Lufkin et~al.}}{{Lufkin, Dawes, Speicher, Krishnamurthy, Figliolia, and Millidge}}}
+\bibcite{yuan2025nsa}{{13}{2025}{{Yuan et~al.}}{{Yuan, Gao, Dai, Luo, Zhao, Zhang, Xie, Wei, Wang, Xiao, Wang, Ruan, Zhang, Liang, and Zeng}}}
+\bibcite{lu2025moba}{{14}{2025}{{Lu et~al.}}{{Lu, Jiang, Liu, Du, Jiang, Hong, Liu, He, Yuan, Wang, et~al.}}}
+\@writefile{toc}{\contentsline {section}{References}{24}{section*.38}\protected@file@percent }
+\bibcite{kitaev2020reformer}{{15}{2020}{{Kitaev et~al.}}{{Kitaev, Kaiser, and Levskaya}}}
+\bibcite{roy2021routing}{{16}{2021}{{Roy et~al.}}{{Roy, Saffar, Vaswani, and Grangier}}}
+\bibcite{goyal2020powerbert}{{17}{2020}{{Goyal et~al.}}{{Goyal, Choudhury, Raje, Chakaravarthy, Sabharwal, and Verma}}}
+\bibcite{kim2021tokenpruning}{{18}{2021}{{Kim et~al.}}{{Kim, Shen, Thorsley, Gholami, Kwon, Hassoun, and Keutzer}}}
+\bibcite{carbonell1998mmr}{{19}{1998}{{Carbonell and Goldstein}}{{}}}
+\bibcite{lin2011submodular}{{20}{2011}{{Lin and Bilmes}}{{}}}
+\bibcite{lewis2020bart}{{21}{2020}{{Lewis et~al.}}{{Lewis, Liu, Goyal, Ghazvininejad, Mohamed, Levy, Stoyanov, and Zettlemoyer}}}
+\bibcite{qin2024lightning}{{22}{2024}{{Qin et~al.}}{{Qin, Sun, Li, Shen, Sun, and Zhong}}}
+\bibcite{leviathan2023speculative}{{23}{2023}{{Leviathan et~al.}}{{Leviathan, Kalman, and Matias}}}
+\bibcite{ainslie2023gqa}{{24}{2023}{{Ainslie et~al.}}{{Ainslie, Lee-Thorp, de~Jong, Zemlyanskiy, Lebr{\'o}n, and Sanghai}}}
+\bibcite{Guo_2025}{{25}{2025}{{{DeepSeek-AI} et~al.}}{{{DeepSeek-AI}, Guo, Yang, et~al.}}}
+\bibcite{rando2025longcodebenchevaluatingcodingllms}{{26}{2025}{{Rando et~al.}}{{Rando, Romani, Sampieri, Franco, Yang, Kyuragi, Galasso, and Hashimoto}}}
+\bibcite{zhang-etal-2024-bench}{{27}{2024}{{Zhang et~al.}}{{Zhang, Chen, Hu, Xu, Chen, Hao, Han, Thai, Wang, Liu, and Sun}}}
+\bibcite{bai-etal-2025-longbench}{{28}{2025}{{Bai et~al.}}{{Bai, Tu, Zhang, Peng, Wang, Lv, Cao, Xu, Hou, Dong, Tang, and Li}}}
+\bibcite{hsieh2024ruler}{{29}{2024}{{Hsieh et~al.}}{{Hsieh, Sun, Kriman, Acharya, Rekesh, Jia, Zhang, and Ginsburg}}}
+\bibcite{maas2011imdb}{{30}{2011}{{Maas et~al.}}{{Maas, Daly, Pham, Huang, Ng, and Potts}}}
+\bibcite{tay2021lra}{{31}{2021}{{Tay et~al.}}{{Tay, Dehghani, Abnar, Shen, Bahri, Pham, Rao, Yang, Ruder, and Metzler}}}
+\gdef \LT@i {\LT@entry 
+    {1}{167.41711pt}\LT@entry 
+    {1}{36.33339pt}\LT@entry 
+    {4}{28.77786pt}\LT@entry 
+    {1}{46.58342pt}\LT@entry 
+    {1}{44.69452pt}\LT@entry 
+    {1}{61.97237pt}\LT@entry 
+    {1}{45.41678pt}}
+\@writefile{toc}{\contentsline {section}{Appendix: Historical Encoder and Classification Runs}{27}{section*.40}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {26}{\ignorespaces Historical kernel timing excerpt (ms per batch of four).}}{27}{table.26}\protected@file@percent }
+\newlabel{tab:app-kernel}{{26}{27}{Historical kernel timing excerpt (ms per batch of four)}{table.26}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {27}{Additional historical classification runs. Labels beginning with the task name identify non-IMDb tracks.}}{27}{table.27}\protected@file@percent }
+\newlabel{tab:app-imdb}{{27}{27}{Additional historical classification runs. Labels beginning with the task name identify non-IMDb tracks}{table.27}{}}
+\gdef \@abspage@last{31}

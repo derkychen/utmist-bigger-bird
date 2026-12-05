@@ -1,23 +1,28 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
 
-% Core packages
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{tabularx}
 \usepackage{xcolor}
 \usepackage[numbers,sort&compress]{natbib}
-\usepackage[hidelinks]{hyperref}
-\usepackage{subcaption}
+\usepackage{longtable}
+\usepackage{microtype}
 \usepackage{float}
 \usepackage{placeins}
 \usepackage[strings]{underscore}
+\usepackage[hidelinks]{hyperref}
 \graphicspath{{figures/}}
 
-% Paragraphs
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.65\baselineskip}
+\setlength{\parskip}{0.5\baselineskip}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
 
 \newcommand{\bigO}{\mathcal{O}}
 
@@ -30,57 +35,110 @@
 
 \begin{abstract}
 
-% The quadratic complexity of dense attention makes it challenging to efficiently scale Transformers to long contexts. Here we introduce Bigger Bird, using a context-aware sparse attention mechanism. This model combines attention sinks, a sliding local window, and content-based routing of distant key--value positions, where routing scores are derived from mean causal attention probabilities over a late-prompt query set. Our Triton kernel implements 64 sink tokens, a
-% 16{,}384-token local window, a per-head routed budget of up to 512 positions, and exact dense attention over the final 256 prompt queries. We evaluate the
-% method under a paired dense baseline on BF16 R1-Distill-Llama-8B across
-% 1{,}178 long-context examples from LongCodeQA, Code.Debug, and LongBench~v2.
-% Pooled accuracy is 34.6\% for Bigger Bird versus 35.3\% for dense attention,
-% while mean prefill throughput improves by $1.09$--$1.27\times$ on the longer
-% subsets. A complementary no-KV-cache LongCodeQA pilot at 542K--878K tokens
-% yields a $10.23\times$ mean prefill speedup on 18 prompts. Together, these results suggest that attention routing can substantially reduce long-context prefill cost while keeping pooled accuracy close to dense attention. This points to a possible path toward more efficient long-context inference and motivates exploring whether sparse attention can also reduce the cost of training at longer contexts. However, our experiments evaluate inference only, and the small 1M-token pilot does not yet establish accuracy or efficiency at that scale. We include early IMDb and kernel experiments to show scale at different context windows, how early scale behaviour and the iteration process led up to the current method with design rationale. We focus on inference-time evaluation, and sparse-attention training is left as future work. 
+
+% Original before Walter (m38):
+% Dense attention scores each visible query--key pair, so the work grows
+% quadratically with prompt length. Bigger Bird limits that work during prefill. The
+% Triton kernel uses 64 sink tokens, a sliding window of 16{,}384 tokens and up to
+% 512 distant keys per head. The last 64 prompt queries select those keys by mean
+% causal attention probability. The last 256 queries attend to their full visible
+% prefix.
+% Previous active wording before full Walter pass (m46):
+% In Dense Attention, every (visible) Query-Key-pair is evaluated for similarity, thus
+% the number of calculations increases quadratically with the number of questions in
+% your prompt. BigBird limits this calculation when it's prefilled. The Triton Kernel
+% has 64 sink-tokens and can consider all tokens within a sliding window of 16{,}384
+% tokens as well as up to 512 distant-keys per-head. The final 64 prompt-queries
+% determine which keys to use based on their average causal attention-probability;
+% whereas the last 256 query-terms evaluate all tokens from their visible prefix.
+
+In dense attention, each visible query-key pair is compared for similarity. Thus, the number of computations grows quadratically with the number of tokens you include in your prompt. Bigger Bird reduces this computation during prefill. The Triton kernel uses 64 sink tokens, and can process all tokens within a sliding window of 16,384 tokens and also look at up to 512 distant keys per head. Finally, the last 64 prompt queries will be used to decide which keys are relevant based upon their average causal attention probability while the last 256 queries attend to every token in their visible prefix.
 
 
 
+% Previous active wording before full Walter pass (m54):
+% On the same 1{,}178 examples with BF16 R1-Distill-Llama-8B, Bigger Bird scored
+% 34.6\% and dense attention scored 35.3\%. Dense prefill took $1.09$--$1.27\times$ as
+% long on the three longer subsets. In a separate LongCodeQA pilot on Nemotron
+% UltraLong 8B, the ratio was $10.23\times$ over 18 prompts of 542K--878K tokens with
+% the KV cache disabled. This measures the speed of processing the prompt and
+% selecting a first answer. Generation quality at this length and training with sparse
+% attention remain open.
 
-
-
-The quadratic complexity of dense attention makes it challenging to efficiently scale Transformers to long contexts. Here we introduce Bigger Bird, using context-sensitive sparse attention. This model uses attention sinks, a sliding window, and routing of distant key-value pairs based on the average causal attention probabilities across a set of late prompt queries. In the Triton implementation, 64 attention sinks, 16,384 tokens within the sliding window, head-specific routed attention to up to 512 positions and exact dense attention on the final 256 prompt queries can be applied. We test the performance of this model against a dense baseline on BF16 R1-Distill-Llama-8B on 1,178 long context examples. Pooled accuracy was 34.6\% for Bigger Bird compared to 35.3\% using dense attention. Prefill speeds were improved by $1.09$-$1.27$x faster in the longest subsets of prompts. For further analysis, we performed a pilot experiment without using KV caches on LongCodeQA with prompt lengths between 542K--878K tokens. Using this data, we improve prefill speeds by a factor of $10.23$x averaged over 18 prompts. These findings indicate that sparse attention routing can significantly reduce prefill costs in long contexts, while maintaining pooled accuracy similar to dense attention. This suggests potential for more efficient long-context inference. In this work, we only consider inference performance, so it remains to be seen if we can also reduce training costs in long contexts using sparse attention. Furthermore, the pilot only covers up to 1M tokens, meaning that we cannot be certain of the accuracy or efficiency at this scale. Initial IMDb and attention-kernel experiments are shown to demonstrate scaling for different context window sizes, and document the iterative development and design rationale behind Bigger Bird. 
+On the same 1{,}178 examples with BF16 R1-Distill-Llama-8B, Bigger Bird scored
+34.6\% and dense attention scored 35.3\%. Dense prefill took $1.09$--$1.27\times$ as
+long on the three longer subsets. In a separate LongCodeQA pilot on Nemotron
+UltraLong 8B, the ratio of mean prefill times was $10.23\times$ over 18 prompts of 542K--878K tokens with
+the KV cache disabled. This measures the speed of processing the prompt and
+selecting a first answer. Generation quality at this length and training with sparse
+attention remain open.
 
 
 \end{abstract}
 
 \newpage
+\begingroup
+\setlength{\parskip}{0pt}
 \tableofcontents
+\endgroup
 
 \newpage
 \section{Introduction}
 
-% Transformer models rely on self-attention to connect each token with every other token in a sequence. Dense self-attention forms an $n\times n$ attention matrix, giving it $\bigO(n^2)$ comparison and memory cost in sequence length $n$ \citep{vaswani2017attention}. This quadratic dependence is a practical bottleneck for long-context inference and for any future training regime that must process long documents end to end.
+% Previous active wording before full Walter pass (m72):
+% The self-attention mechanism in Transformers provides pairwise interactions between
+% tokens in a sequence. Dense attention scores $\mathcal{O}(n^2)$ query--key pairs for
+% a sequence of length $n$ \citep{vaswani2017attention}. FlashAttention tiles this
+% calculation to avoid storing the full score matrix \citep{dao2022flashattention}.
+% The work still grows quadratically, which makes long inputs expensive at training
+% and inference time.
 
-% Bigger Bird investigates context-aware sparse attention as an alternative to paying this cost uniformly. Rather than committing to a fixed sparse graph, the method allocates computation to early attention sinks, a recent local window, and a content-selected set of distant key--value positions. The current system of record is \textbf{Bigger Bird v3}: a training-free Triton sparse-prefill kernel for decoder LLMs, evaluated under a paired dense baseline on R1-Distill-Llama-8B. Decode remains exact on the retained KV cache; optional KV eviction and related memory savers are studied as complementary inference-time mechanisms.
+The self-attention mechanism in Transformers provides pairwise interactions between
+tokens in a sequence. Dense attention scores $\mathcal{O}(n^2)$ query--key pairs for
+a sequence of length $n$ \citep{vaswani2017attention}. FlashAttention tiles this
+calculation to avoid storing the full score matrix \citep{dao2022flashattention}.
+The work still grows quadratically, which makes long inputs expensive at training
+and inference time.
 
-% The project developed through a broader architecture search. Experiments~0--15
-% cover encoder-scale prototypes on BART / BigBird-RoBERTa \citep{zaheer2020bigbird}; Experiments~16--19 extend the sparse-attention search on R1; Experiment~20 is the real long-context benchmark suite; and Experiment~21 studies routing reuse and cache variants. After situating the work in the literature (Section~\ref{sec:related}), this draft presents the Bigger Bird v3 method, the experimental setup, the primary R1 results, and the developmental encoder evidence that explains how the project arrived at the current design.
+
+
+% Previous active wording before full Walter pass (m79):
+% Bigger Bird uses context-aware sparse attention to reduce the number of pairs. A
+% query sees the first few tokens, a local window and distant key--value pairs chosen
+% from the prompt.
+
+Bigger Bird uses context-aware sparse attention to reduce the number of pairs. A
+query sees the first few tokens, a local window and distant key--value pairs chosen
+from the prompt.
 
 
 
 
-The self-attention mechanism in Transformers provides pairwise interactions
-between all tokens in a sequence. However, dense attention has
-$\mathcal{O}(n^2)$ time and space complexity, where $n$ is the sequence
-length \citep{vaswani2017attention}. This quadratic complexity limits
-inference on long contexts and future end-to-end training on long documents.
+% Original before Walter (m74):
+% We implemented this pattern in a sparse prefill kernel for decoder LLMs and compared
+% it with dense attention on R1-Distill-Llama-8B. The main configuration decodes with
+% the full KV cache. We study optional eviction and other memory savings separately.
+% Previous active wording before full Walter pass (m88):
+% The above method was integrated into a sparse prefill kernel for decoder LLMs; we
+% tested the results against the same architecture as R1-Distill-Llama-8B but using a
+% dense attention. The primary model is configured to decode with the entire KV cache.
+% This paper evaluates (optional) evictions of these caches, and other forms of memory
+% savings independently.
 
-To reduce this cost, Bigger Bird implements context-aware sparse
-attention. The model computes attention weights over (i) early attention
-targets, (ii) local attention windows, and (iii) a set of key--value pairs
-determined by content.
+We built this pattern into a sparse prefill kernel for decoder LLMs; we
+tested it against dense attention on the same R1-Distill-Llama-8B checkpoint. The primary model is configured to decode with the entire KV cache.
+This paper evaluates (optional) evictions of these caches, and other forms of memory
+savings independently.
 
-This work presents a training-free sparse-prefill kernel for decoder LLMs
-(Bigger Bird v3). We compare it against a dense baseline using
-R1-Distill-Llama-8B. Full decoding uses the preserved KV cache. We also
-investigate optional KV-cache eviction and other memory-efficient strategies
-as complementary approaches for inference.
+
+
+% Previous active wording before full Walter pass (m94):
+% The experiments were part of a larger architecture search. Experiments
+% 0--15 apply encoder-scale models to BART and BigBird-RoBERTa
+% \citep{zaheer2020bigbird}. Experiments 16--19 extend the sparse-attention
+% search to R1. Experiment 20 is a long-context benchmark suite, and
+% Experiment 21 investigates routing reuse and KV-cache variants. Following
+% the background (Section~\ref{sec:related}), we detail the methods used in Bigger Bird v3, our experimental setup, key results for R1 and provide evidence from encoder models that illustrates how we converged on our current design.
 
 The experiments were part of a larger architecture search. Experiments
 0--15 apply encoder-scale models to BART and BigBird-RoBERTa
@@ -89,27 +147,69 @@ search to R1. Experiment 20 is a long-context benchmark suite, and
 Experiment 21 investigates routing reuse and KV-cache variants. Following
 the background (Section~\ref{sec:related}), we detail the methods used in Bigger Bird v3, our experimental setup, key results for R1 and provide evidence from encoder models that illustrates how we converged on our current design.
 
+
+
 \section{Related Work}
 \label{sec:related}
 
-Bigger Bird~v3 combines three ideas that have appeared separately in prior
-work: a fixed scaffold of sink and local tokens, long-range positions chosen
-from the prompt's own attention, and a training-free kernel that applies this
-selection during prefill. We review each line of work in turn, from fixed
-patterns to the sparse-prefill methods closest to ours, and close with the
-techniques used in our earlier encoder prototypes.
+
+% Original before Walter (m88):
+% Bigger Bird v3 combines ideas that have appeared separately in prior work. It keeps
+% the initial tokens and a local window, selects distant positions from the prompt and
+% applies those selections during prefill. The closest comparisons also use the prompt
+% to decide where attention should look.
+% Previous active wording before full Walter pass (m110):
+% The Bigger Bird V3 uses some concepts that were previously presented individually in
+% prior literature. Bigger Bird V3 retains an initial set of tokens and a local window
+% around them. Distant locations are selected from the prompt and those selections are
+% applied during prefill. The closest comparison models utilize the prompt to
+% determine which locations to pay attention to.
+
+Bigger Bird v3 uses some concepts that were previously presented individually in
+prior literature. It retains an initial set of tokens and a local window. Distant locations are selected from the prompt and those selections are
+applied during prefill. The closest comparison models utilize the prompt to
+determine which locations to pay attention to.
+
+
 
 \paragraph{Fixed sparse patterns.}
-Sparse Transformers \citep{child2019sparse} restrict each query to strided
-and fixed patterns, reducing attention cost to $\bigO(n\sqrt{n})$. Longformer
-\citep{beltagy2020longformer} and BigBird \citep{zaheer2020bigbird} combine a
-sliding window with a small number of global tokens, and BigBird adds random
-links. These patterns are chosen before the input is seen and are built into
-the model during pretraining. Bigger Bird keeps their local-plus-global
-structure, but chooses its long-range positions for each prompt and applies
-them to a pretrained model without retraining.
+
+% Original before Walter (m94):
+% Sparse Transformers \citep{child2019sparse} restrict each query to strided
+% and fixed patterns, reducing attention cost to $\bigO(n\sqrt{n})$. Longformer
+% \citep{beltagy2020longformer} and BigBird \citep{zaheer2020bigbird} combine a
+% sliding window with a small number of global tokens, and BigBird adds random
+% links. These patterns are chosen before the input is seen and are built into
+% the model during pretraining. Bigger Bird keeps their local-plus-global
+% structure, but chooses its long-range positions for each prompt and applies
+% them to a pretrained model without retraining.
+% Previous active wording before full Walter pass (m127):
+% Sparse transformers (\citep{child2019sparse}) limit each query to only specific
+% striding or fixed patterns in order to reduce the computational cost of attention by
+% $\bigO(n\sqrt{n})$. Longformers (\citep{beltagy2020longformer}) and big birds
+% (\citep{zaheer2020bigbird}) use a combination of a sliding window pattern combined
+% with a small amount of global tokens, and bigbirds also have a link which can be
+% randomly connected. The models select these specific patterns prior to viewing the
+% input data and they are hard-coded into the model during pre-training. The bigger
+% bird maintains its local-plus-global architecture; however, selects new long range
+% positions on an as needed basis for each prompt, then applies those to a previously
+% trained model without further training.
+
+Sparse Transformers \citep{child2019sparse} restrict queries to strided or fixed patterns that reduce the attention work to $\bigO(n\sqrt{n})$ for the patterns in that paper. BigBird \citep{zaheer2020bigbird} and Longformer \citep{beltagy2020longformer} combine some portion of sliding windows with a few global tokens. BigBird also adds random connections. These specified patterns were determined prior to seeing the actual data inputs and were used during model training; designated global positions can depend on the task.
+
+
 
 \paragraph{Attention sinks and streaming.}
+% Previous active wording before full Walter pass (m139):
+% \citet{xiao2024streamingllm} observed that pretrained language models direct
+% a large share of attention to the first few tokens even when those tokens
+% carry little meaning, and that keeping these ``attention sinks'' alongside a
+% recent window lets a model run on long streams without fine-tuning. Our sink
+% and local components follow the same design. However, because StreamingLLM
+% discards everything outside the window, evidence in the middle of a long
+% prompt becomes unreachable; the routed positions in Bigger Bird are intended
+% to recover it.
+
 \citet{xiao2024streamingllm} observed that pretrained language models direct
 a large share of attention to the first few tokens even when those tokens
 carry little meaning, and that keeping these ``attention sinks'' alongside a
@@ -119,91 +219,233 @@ discards everything outside the window, evidence in the middle of a long
 prompt becomes unreachable; the routed positions in Bigger Bird are intended
 to recover it.
 
+
+
 \paragraph{KV-cache selection.}
-A related line of work reduces decoding cost by keeping only part of the KV
-cache. H2O \citep{zhang2023h2o} retains entries with high accumulated
-attention, and SnapKV \citep{li2024snapkv} scores prompt positions for each
-head using an observation window at the end of the prompt. Our router uses a
-similar signal, the mean attention from the final 64 prompt queries, but
-applies it to prefill instead: the selected positions determine which keys
-each query attends to, while the full cache is kept for decoding.
+
+% Original before Walter (m114):
+% A related line of work reduces decoding cost by keeping only part of the KV
+% cache. H2O \citep{zhang2023h2o} retains entries with high accumulated
+% attention, and SnapKV \citep{li2024snapkv} scores prompt positions for each
+% head using an observation window at the end of the prompt. Our router uses a
+% similar signal, the mean attention from the final 64 prompt queries, but
+% applies it to prefill instead: the selected positions determine which keys
+% each query attends to, while the full cache is kept for decoding.
+% Previous active wording before full Walter pass (m158):
+% A comparable area of study has sought to reduce the expense associated with the
+% process of decoding by storing only some of the items in the KV cache. The methods
+% employed include H2O \citep{zhang2023h2o}'s use of retaining the entries that have
+% the highest cumulative amount of attention, as well as SnapKV \citep{li2024snapkv},
+% which employs an observation window at the end of the prompt to score the prompt
+% positions for each of its heads. In contrast, our Router uses a similar signal,
+% namely the mean attention from the last 64 prompt queries, however this is applied
+% to prefill rather than other areas; the selected positions are used to identify
+% which key (or keys) each query will attend to while the entire cache will be
+% retained for decoding.
+
+A related field of research has attempted to decrease the cost of decoding by storing only part of the items in the KV cache. Examples of methods include retaining recent entries and entries with high accumulated attention, as utilized by H2O \citep{zhang2023h2o} and observing windows at the end of prompts to assign scores to KV positions per head, as seen in SnapKV \citep{li2024snapkv}. On the other hand, our router utilizes a similar signal, specifically the average attention from the last 64 prompt queries but applies it only to prefill; we utilize these selected positions to determine which key(s) each query will pay attention to while we retain the complete cache during the decoding process.
+
+
 
 \paragraph{Sparse prefill.}
-The closest work makes prefill itself sparse. MInference
-\citep{jiang2024minference} assigns each head a sparse pattern family offline
-and estimates its indices for each prompt. DeepSeek Sparse Attention
-\citep{deepseek2025v32} adds a lightweight indexer that selects the top-$k$
-entries for each query; the indexer still scores the full preceding context,
-and the model is adapted to the sparse pattern through continued training.
-Bigger Bird differs from both by applying one pattern to every head, with no
-offline pattern search and no training. More recent hierarchical routers, LSA
-and ZHA, reduce routing cost further using key summaries; we have not
-evaluated them and treat them as future comparisons.
+
+% Original before Walter (m123):
+% MInference searches for a sparse pattern family for each head offline and builds its
+% indices for each prompt \citep{jiang2024minference}. DeepSeek Sparse Attention uses
+% a trained indexer to select top-$k$ entries for each query, scoring the full visible
+% prefix \citep{deepseek2025v32}. Bigger Bird uses one pattern across heads with a
+% separate set of routed keys per head. Latent Sparse Attention groups keys in a
+% learned latent space, and Zyphra Hierarchical Attention searches compressed key
+% summaries in a tree \citep{kubicek2026lsa,lufkin2026zha}. We leave both for future
+% comparison.
+% Previous active wording before full Walter pass (m180):
+% Off-line MInference finds a sparse pattern family for each head and then builds an
+% index for that family for each prompt \citep{jiang2024minference}. The Sparse
+% Attention of DeepSeek uses a trained indexer to choose the top $k$ entries for each
+% query, and scores all of the visible prefix \citep{deepseek2025v32}. Bigger Bird
+% uses a single pattern for all heads, but has a different set of routed keys for each
+% head. Latent Sparse Attention learns to group keys into a latent space, while Zyphra
+% Hierarchical Attention searches for summaries of the compressed keys in a tree
+% \citep{kubicek2026lsa,lufkin2026zha}. We will compare these two methods in the
+% future.
+
+MInference determines a sparse pattern family for each head offline, and constructs sparse indices for each prompt during inference \citep{jiang2024minference}.
+DeepSeek Sparse Attention uses a trained indexer to score visible keys for each query and select the top $k$ entries \citep{deepseek2025v32}.
+Bigger Bird utilizes one pattern for all heads, but has a distinct set of routed keys for each head. 
+Latent Sparse Attention will hierarchically cluster keys in a learned latent space \citep{kubicek2026lsa}.
+Zyphra Hierarchical Attention will search through a tree of compressed key summaries \citep{lufkin2026zha}. We have not run matched comparisons with either method.
+
 
 \paragraph{Trainable sparse attention.}
-Native Sparse Attention \citep{yuan2025nsa} combines compressed, selected,
-and sliding-window branches, and MoBA \citep{lu2025moba} routes each query to
-a few key blocks. Both learn their sparsity during pretraining or continued
-training. They show that trained sparse attention can work at scale, but they
-require changing the model's weights, so they are not directly comparable to
-a training-free method. Our decoder screens included an untrained NSA-style
-variant, which failed retrieval (Section~\ref{sec:results}).
+
+% Original before Walter (m132):
+% Native Sparse Attention \citep{yuan2025nsa} combines compressed, selected,
+% and sliding-window branches, and MoBA \citep{lu2025moba} routes each query to
+% a few key blocks. Both learn their sparsity during pretraining or continued
+% training. They show that trained sparse attention can work at scale, but they
+% require changing the model's weights, so they are not directly comparable to
+% a training-free method. Our decoder screens included an untrained NSA-style
+% variant, which failed retrieval (Section~\ref{sec:results}).
+% Previous active wording before full Walter pass (m199):
+% Native Sparse Attention \citep{yuan2025nsa} uses compressed, selected, and sliding
+% window branch types and MoBA \citep{lu2025moba} directs each query to one of several
+% key blocks. All have learned sparseness through either pretraining or continued
+% training. The authors find that trained sparse attention models may be scalable,
+% however; they require changes to model weights. Therefore, we cannot compare our
+% results in this paper to methods that do not change the model's weights during
+% training. An example of such is an un-trained, NSA style variant on our decoder
+% screen, which was unable to achieve retrieval performance (Section
+% \ref{sec:results}).
+
+Native Sparse Attention uses compressed, selected, and sliding window branches \citep{yuan2025nsa}, and MoBA \citep{lu2025moba} directs a query to selected key blocks. Both learn their sparsity during pre-training or continued training. While they show scalability, they require changes to the model weights. Because of that, our untrained prototypes are not reproductions of those trained methods. For instance, our decoder screen included an untrained NSA-style variant, and it failed retrieval, as shown in Section \ref{sec:results}.
+
+
 
 \paragraph{Techniques from our encoder prototypes.}
-The earlier prototypes in Section~\ref{sec:developmental} drew on a wider
-range of ideas. Reformer \citep{kitaev2020reformer} and the Routing
-Transformer \citep{roy2021routing} group similar queries and keys by hashing
-or clustering; Experiments~1, 4, 6, and~10 instead score keys directly and
-keep the top-$k$. PoWER-BERT \citep{goyal2020powerbert} and learned token
-pruning \citep{kim2021tokenpruning} shorten the sequence as depth increases,
-as do Token Dropping and Dynamic Context (Experiments~8 and~13). The encoder
-Bigger Bird designs (Experiments~5 and~15) selected keys with maximal
-marginal relevance \citep{carbonell1998mmr} and facility location
-\citep{lin2011submodular}, two standard objectives for choosing a relevant
-but non-redundant subset.
+
+% Original before Walter (m141):
+% The earlier prototypes in Section~\ref{sec:developmental} drew on a wider
+% range of ideas. Reformer \citep{kitaev2020reformer} and the Routing
+% Transformer \citep{roy2021routing} group similar queries and keys by hashing
+% or clustering; Experiments~1, 4, 6, and~10 instead score keys directly and
+% keep the top-$k$. PoWER-BERT \citep{goyal2020powerbert} and learned token
+% pruning \citep{kim2021tokenpruning} shorten the sequence as depth increases,
+% as do Token Dropping and Dynamic Context (Experiments~8 and~13). The encoder
+% Bigger Bird designs (Experiments~5 and~15) selected keys with maximal
+% marginal relevance \citep{carbonell1998mmr} and facility location
+% \citep{lin2011submodular}, two standard objectives for choosing a relevant
+% but non-redundant subset.
+% Previous active wording before full Walter pass (m223):
+% The first prototype in Section \ref{sec:developmental} incorporated more than one
+% idea. Reformers \citep{kitaev2020reformer} and Routing Transformers
+% \citep{roy2021routing} grouped similar query and key pairs using either hash
+% functions or clustering, whereas the scoring of keys directly to obtain a fixed
+% number of the most relevant $k$ is what was done in experiments 1, 4, 6 and 10.
+% PoWER-BERT \citep{goyal2020powerbert} and Learned Token Pruning
+% \citep{kim2021tokenpruning} reduce the length of input sequence as layers are added
+% in depth, as does Token Dropping and Dynamic Context (experiments 8 and 13). The
+% encoder Bigger Bird (experiments 5 and 15) chose keys that maximized both Marginal
+% Relevance \citep{carbonell1998mmr} and Facility Location \citep{lin2011submodular},
+% which are the typical goals for selecting a set of items where each item provides
+% unique information and minimizes redundancy.
+
+The earlier prototypes in Section \ref{sec:developmental} drew on several ideas. Reformers \citep{kitaev2020reformer} and Routing Transformers \citep{roy2021routing} used either hash functions or clustering to group together similar query and key pairings, while experiments 1, 4, 6 \& 10 used a direct scoring of keys to produce a constant number of the most relevant $k$. Both PoWER-BERT \citep{goyal2020powerbert} and Learned Token Pruning \citep{kim2021tokenpruning} shortened the sequence at selected depths, as did Token Dropping and Dynamic Context (experiments 8 and 13). The encoder Bigger Bird designs (experiments 5 and 15) selected keys with maximal marginal relevance \citep{carbonell1998mmr} and facility location \citep{lin2011submodular}. These are typical objectives when choosing a subset of keys, so each one carries distinct information and duplication is kept low.
+
+
 
 \section{Method}
 \label{sec:methodology}
 \label{sec:method}
 
+% Previous active wording before full Walter pass (m240):
+% This section states the current Bigger Bird v3 design first, then summarizes
+% the architecture search that produced it. Evaluation suites, protocols, and
+% metrics are in Section~\ref{sec:setup}.
+
 This section states the current Bigger Bird v3 design first, then summarizes
 the architecture search that produced it. Evaluation suites, protocols, and
 metrics are in Section~\ref{sec:setup}.
+
+
 
 \subsection{Bigger Bird v3}
 \label{exp:bb-v3}
 \label{sec:method-v3}
 
-Bigger Bird v3 is the current method of record: a training-free sparse-prefill
-attention for decoder LLMs. The design goal is to preserve useful long-range
-links while avoiding a full causal attention matrix over the prompt.
+% Previous active wording before full Walter pass (m248):
+% We use Bigger Bird v3 for the decoder benchmarks. It replaces dense attention during
+% prefill on an existing checkpoint.
 
-Default configuration:
-\texttt{\{"sink":64, "window":16384, "vertical":512, "exact\_tail":256\}}.
-For each layer, every query attends to
+We use Bigger Bird v3 for the decoder benchmarks. It replaces dense attention during
+prefill on an existing checkpoint.
+
+
+
+% Previous active wording before full Walter pass (m251):
+% The prefill pattern has four parts.
+
+The prefill pattern has four parts.
+
+
 \begin{itemize}
-  \item the first 64 tokens (attention sinks);
-  \item the previous 16{,}384 tokens (local window);
-  \item up to 512 distant positions per head, selected from mean causal
-    attention probability over the final 64 prompt queries (content-based
-    routing);
-  \item and, for the final 256 prompt queries, exact attention over their
+  \item % Previous active wording before full Walter pass (m253):
+% the first 64 tokens (attention sinks);
+
+the first 64 tokens (attention sinks);
+
+
+  \item % Previous active wording before full Walter pass (m254):
+% the previous 16{,}384 tokens (local window);
+
+the previous 16{,}384 tokens (local window);
+
+
+  \item
+% Original before Walter (m172):
+% up to 512 distant positions per head, selected from mean causal
+%     attention probability over the final 64 prompt queries (content-based
+%     routing);
+% Previous active wording before full Walter pass (m260):
+% up to 512 remote locations on one input head (based on average causal attention
+% probability of the last 64 query prompts);
+
+up to 512 remote positions per attention head, chosen by the average causal attention probability of the last 64 prompt queries;
+
+
+  \item % Previous active wording before full Walter pass (m262):
+% and, for the final 256 prompt queries, exact attention over their
+%     visible prefix (exact tail).
+
+and, for the final 256 prompt queries, exact attention over their
     visible prefix (exact tail).
+
+
 \end{itemize}
-Decode is exact on the retained KV cache. Optional KV eviction and memory
-savers (chunked MLP, CPU embeddings, INT8 KV) are complementary inference
-mechanisms, not part of the core attention pattern. The implementation lives
-in \texttt{modal\_rd/attention.py} with the Triton kernel in
-\texttt{kernels/bigger\_bird\_flash.py}.
+
+% Original before Walter (m178):
+% The router excludes sink positions and positions in the prompt's final local window
+% from its candidates. Queries share one list per head and mask keys beyond their
+% visible prefix. A key that also falls in the query's window is counted once. To
+% compute the exact tail, the kernel uses the keys and values available in that layer.
+% Decode is dense over the retained KV cache. Eviction, chunked MLP, CPU embeddings
+% and KV quantization are separate options. The router is in
+% \texttt{modal\_rd/attention.py} and the Triton kernel is in
+% \texttt{kernels/bigger\_bird\_flash.py}.
+% Previous active wording before full Walter pass (m275):
+% The router will exclude sink positions and those that fall inside of a previous
+% window from it's candidate set. All queries use the same list of head and mask keys
+% (for as long as they can be represented by a common prefix). A key that falls into a
+% query's current window is only counted once. To generate an accurate representation
+% of the tail, the kernel uses all keys and values at the level where the computation
+% occurs. This decode is dense on the cached KV space. Each of eviction, chunked MLP,
+% CPU embedding, and KV quantization has its own options. Router is located in
+% \texttt{modal\_rd/attention.py}; Triton Kernel is in
+% \texttt{kernels/bigger\_bird\_flash.py}.
+
+The router excludes sink positions, as well as any positions inside the prompt's final local window. Queries within a head share its routed key set, with future keys masked for each query. If a routed key for a given query is also in its window, that key is only counted once. For the exact tail, the kernel uses every key and value available in that layer. Decode uses exact attention over the retained KV cache. Eviction, chunked MLP, CPU embeddings and KV quantization are separate options. The router is in \texttt{modal\_rd/attention.py}; the Triton kernel is in \texttt{kernels/bigger\_bird\_flash.py}.
+
 
 
 \subsection{Prior architecture search}
 \label{sec:architectures}
 
-Table~\ref{tab:taxonomy} summarizes the broader search that led to Bigger Bird
-v3. Experiments~0--15 are encoder-scale prototypes; Experiments~16--21 are the
-later R1 / long-context line. Brief mechanism notes follow; measured outcomes
-appear in Sections~\ref{sec:results} and~\ref{sec:developmental}.
+
+% Original before Walter (m190):
+% Table~\ref{tab:taxonomy} summarizes the broader search that led to Bigger Bird
+% v3. Experiments~0--15 are encoder-scale prototypes; Experiments~16--21 are the
+% later R1 / long-context line. Brief mechanism notes follow; measured outcomes
+% appear in Sections~\ref{sec:results} and~\ref{sec:developmental}.
+% Previous active wording before full Walter pass (m294):
+% Table \ref{tab:taxonomy} provides a brief overview of the larger body of work which
+% led to bigger bird v3. Prototypes for the encoder-scale experiments were conducted
+% as experiments 0 through 15; later experiments as part of the R1 / long context-line
+% were conducted as experiments 16 through 21. A brief explanation of each
+% experiment's mechanisms will be provided next. Measured results will be presented in
+% Sections \ref{sec:results} and \ref{sec:developmental}.
+
+Table \ref{tab:taxonomy} is an outline of the overall research that was the basis for Bigger Bird v3. The encoder-scale tests (experiments 0-15) preceded the later R1 and long-context designs listed as experiments 16-21. Next we briefly describe the mechanism used in each experiment. The results from each experiment can be found in sections \ref{sec:results} and \ref{sec:developmental}.
+
+
 
 \begin{table}[ht]
   \centering
@@ -231,280 +473,582 @@ appear in Sections~\ref{sec:results} and~\ref{sec:developmental}.
   \end{tabularx}
 \end{table}
 
-Experiments~11 and~12 began as unfinished prototypes. Experiment~20 is the
-real-benchmark harness used in Section~\ref{sec:results}; Experiment~21 studies
-routing reuse and KV-cache variants.
+
+% Original before Walter (m221):
+% Experiments~11 and~12 began as unfinished prototypes. Experiment~20 is the
+% real-benchmark harness used in Section~\ref{sec:results}; Experiment~21 studies
+% routing reuse and KV-cache variants.
+% Previous active wording before full Walter pass (m332):
+% Experiment 11 and 12 were started as incomplete prototype versions. Experiment 20
+% was the real benchmark version referenced in section \ref{sec:results}. Experiment
+% 21 tested use of routing reuse and different variations of a kv cache.
+
+Experiments 11 and 12 were unfinished prototypes. In experiment 20 we ran a true "benchmark" version as referred to in section \ref{sec:results}. In experiment 21 we tested routing reuse and different variations of the KV cache.
+
 
 
 \subsubsection*{Experiment 0: Dense Baseline}
+% Previous active wording before full Walter pass (m337):
+% \label{exp:baseline}
+% Dense self-attention scores all visible keys for each query.
+
 \label{exp:baseline}
-Standard dense self-attention, every query attending to every key:
-$\mathrm{Attention}(Q,K,V) = \mathrm{softmax}(QK^\top/\sqrt{d})V$. Early
-encoder runs used BART \citep{lewis2020bart}; the current R1 baseline is
-Hugging Face SDPA on R1-Distill-Llama-8B. This remains the reference for
-quality and resource comparisons. \emph{Complexity:} $\bigO(n^2)$ compute and
-memory in sequence length $n$.
+Dense self-attention scores all visible keys for each query.
+
+
+\[
+  \mathrm{Attention}(Q,K,V)=\mathrm{softmax}(QK^\top/\sqrt{d})V.
+\]
+% Previous active wording before full Walter pass (m342):
+% The early encoder runs used BART \citep{lewis2020bart}. The R1 baseline uses Hugging
+% Face SDPA on R1-Distill-Llama-8B. Its score count is $\bigO(n^2)$ for a sequence of
+% length $n$.
+
+The early encoder runs used BART \citep{lewis2020bart}. The R1 baseline uses Hugging
+Face SDPA on R1-Distill-Llama-8B. Its score count is $\bigO(n^2)$ for a sequence of
+length $n$.
+
+
 
 \subsubsection*{Experiment 1: DeepSeek Top-k Routing}
+
+% Original before Walter (m236):
+% \label{exp:deepseek}
+% A score based on pooled queries and a subset of query and key dimensions
+% selects a set of keys per head. Query positions within a head share that set.
+% The unified encoder runner sets $k=64$ and uses 16 dimensions for routing.
+% The historical experiment name was DeepSeek Top-k. Its design differs from
+% the trained indexer in DeepSeek-V3.2 \citep{deepseek2025v32}.
+% Previous active wording before full Walter pass (m355):
+% \label{exp:deepseek} A score is calculated based on all the queries and then a
+% number of query and key dimensions are selected and a group of keys are selected for
+% each. Each of these groups is referred to as "heads". The position of the query
+% within the heads determines which one of those groups of keys will be used. In
+% addition, the unified encoder runner is also set by this process ($k=64$) and there
+% are 16 dimensions used in the router. The historical experimental name for this
+% experiment was DeepSeek Top-K. This design is different than the trained indexer in
+% DeepSeek-V3.2 (\citep{deepseek2025v32}).
+
 \label{exp:deepseek}
-A custom head-shared, low-rank router first scores all keys cheaply in a
-reduced dimension, then selects a fixed number of top-scoring keys per head;
-each query attends only to that shared key set under full-dimensional
-attention. The defaults are $d_{\mathrm{low}}=16$ and top-$k=64$, with the
-same keys reused across query positions in each head. The method falls back to
-dense attention on short sequences. Although named after DeepSeek, it is an
-adaptation rather than a direct implementation of Multi-head Latent Attention
-\citep{deepseek2024v3}. \emph{Complexity:}
-$\bigO(n\,d_{\mathrm{low}}+nKd)\approx\bigO(n)$ for fixed $K$.
+A score is generated from the mean query and each key using the first 16 query/key dimensions. Each head selects one top-$k$ key set shared by its queries in the unified encoder runner. The old name for this experiment was DeepSeek Top-k, but the design differs from the trained indexer in DeepSeek-V3.2 \citep{deepseek2025v32}.
+
+
 
 \subsubsection*{Experiment 2: Lightning Hybrid}
+
+% Original before Walter (m244):
+% \label{exp:lightning}
+% Combines an unfolded sliding-window local softmax, without materializing the
+% full $T\times T$ score matrix, with an optional linear-attention global path
+% using the feature map $\mathrm{elu}(x)+1$ \citep{qin2024lightning}. The global
+% path activates when the sequence exceeds four times the default 128-token
+% window, and its output is added to the local contribution.
+% \emph{Complexity:} $\bigO(nW)$ locally and $\bigO(nW+nd^2)$ with the global
+% path. The historical encoder local branch applied the head-dimension
+% scale twice.
+% Previous active wording before full Walter pass (m376):
+% \label{exp:lightning} Combines an unfolded sliding window local softmax which does
+% not require the entire $T\times T$ score matrix to be materialized and an optional
+% linear attention global path through the feature map $\mathrm{elu}(x)+1$
+% \citep{qin2024lightning}. The global path is activated if the length of the input
+% sequence is greater than or equal to four times the standard size of 128 tokens; and
+% it's output is added to the local contributions. \emph{Complexity:} $\bigO(nW)$
+% locally and $\bigO(nW+nd^2)$ globally along with the global path. Historically, the
+% local branch of the encoder doubled the head dimension scale.
+
 \label{exp:lightning}
-Combines an unfolded sliding-window local softmax, without materializing the
-full $T\times T$ score matrix, with an optional linear-attention global path
-using the feature map $\mathrm{elu}(x)+1$ \citep{qin2024lightning}. The global
-path activates when the sequence exceeds four times the default 128-token
-window, and its output is added to the local contribution.
-\emph{Complexity:} $\bigO(nW)$ locally and $\bigO(nW+nd^2)$ with the global
-path.
+Sliding window local softmax without a need for full score matrices (i.e., $T\times T$) combined with optional linear-attention global paths (through the feature maps $\mathrm{elu}(x)+1$, inspired by linear attention \citep{qin2024lightning}). Global path activation occurs when the input sequence exceeds four times its base size of 128 tokens. When active, the global contribution will be added to the sum of all local contributions. The local path costs $\bigO(nW)$; the optional global path is linear in sequence length for fixed feature dimension. In the historical encoder, the local branch applied the head-dimension scaling factor twice.
+
+
 
 \subsubsection*{Experiment 3: Dynamic Global Tokens}
+
+% Original before Walter (m255):
+% \label{exp:dynglobal}
+% A linear gate ranks token positions, and the selected positions join the
+% local window in a shared softmax. The historical encoder used the gate
+% through discrete top-$k$ indices, so the classification loss provided no
+% gradient to its weights. The sparse encoder branch also applied the
+% head-dimension scale twice.
+% Previous active wording before full Walter pass (m394):
+% \label{exp:dynglobal} The linear gate will rank all of the position values for each
+% token and select which ones fall into the local window. Then the selected positions
+% will be run together as a single unit by way of a shared softmax. Although the
+% historical encoder used the gate through discrete top-$k$ indexes, since there was
+% no gradient to provide on classification loss to its weights, it did not use them.
+% Also, the sparse encoder branch doubled up on the head dimension scale.
+
 \label{exp:dynglobal}
-A learned linear gate scores every token's ``globalness''; the top-scoring
-tokens are selected once per batch as global tokens, and every query attends
-to this learned global set plus a local sliding window in a single softmax.
-\emph{Defaults:} $G=16$ global tokens, window size $W=64$.
-\emph{Complexity:} $\bigO(n\,(G+W)\,d) = \bigO(n)$ for fixed $G,W$.
+A linear gate scores every token's hidden state, and the top positions become global tokens that share a softmax with the local window. The historical encoder passed the gate through discrete top-$k$ indices, so no gradient reached the gate weights. The sparse encoder branch also scaled by the head dimension twice.
+
+
 
 \subsubsection*{Experiment 4: PBS Attention}
+% Previous active wording before full Walter pass (m402):
+% \label{exp:pbs}
+% The router mean-pools queries and keys into blocks, selects key blocks, then sorts
+% their indices before gathering. The default selects two 64-token blocks, or 128
+% keys. In the historical encoder, all-padding blocks could use part of that budget
+% because masking came after selection.
+
 \label{exp:pbs}
-Queries and keys are mean-pooled into blocks, a head-shared block router
-selects the top-scoring blocks, and tokens from those blocks are gathered with
-sorted indices for coalesced GPU access before sparse softmax. The default is
-two 64-token blocks, or 128 selected keys. \emph{Complexity:}
-$\bigO(n_{\mathrm{blocks}}B+nMBd)\approx\bigO(n)$ for fixed block size $B$
-and selected-block count $M$.
+The router will process (mean-pool) the query and key values into blocks, select the key block(s), sort them by index, and finally gather. By default, this will select two 64 token blocks, which are 128 total keys. The historical encoder did not mask padding before block selection, so all-padding blocks could use the key budget.
+
+
 
 \subsubsection*{Experiment 5: Unified Bigger Bird (BART backbone)}
+% Previous active wording before full Walter pass (m409):
+% \label{exp:unified-bb}
+% Patches BART self-attention with one combined selection pattern: MMR-lite
+% diversity-aware local top-$k$ selection \citep{carbonell1998mmr}, a learned
+% global gate that chooses global tokens, and biased random teleports that mix
+% high-gate candidates with uniformly sampled positions. The historical
+% encoder passed hard gate indices to attention, so the gate received no
+% gradient through that path. Sampling also ran during evaluation, and
+% overlapping selections could count a key twice. Experiment~15 uses
+% facility-location selection for its global tokens.
+
 \label{exp:unified-bb}
-Patches BART self-attention with one combined selection pattern: MMR-lite
-diversity-aware local top-$k$ selection \citep{carbonell1998mmr}, a learned
-gate that chooses global tokens, and biased random teleports that mix
-high-gate candidates with uniformly sampled positions. Each query attends
-only to the union of local selections, globals, and teleports. The learned
-global gate deliberately differs from Experiment~15, which uses a submodular
-facility-location objective.
+Patches BART Self-Attention with one combined selection mechanism: MMR-Lite Diversity Aware Local Top-$k$ Selection \citep{carbonell1998mmr}; A learned global gate selecting from global tokens, and Biased Random Teleports mixing high gate candidate locations with randomly generated locations. The Historical Encoder sent hard gate selection indices directly to self-attentions, thus the selection gate was never trained via backpropagation. Sampling also ran during evaluation, and overlapping selections could count a key twice. Experiment 15 uses Facility Location Selection for its global tokens.
+
+
 
 \subsubsection*{Experiment 6: DeepSeek + PBS Hybrid}
+% Previous active wording before full Walter pass (m420):
+% \label{exp:deepseekpbs}
+% Combines content-aware routing with GPU-friendly block coalescing: low-rank
+% query/key projections (as in Experiment~1) first identify the top-scoring
+% blocks (as in Experiment~4), and top-$k$ tokens are then selected \emph{within}
+% those blocks. The selected indices are sorted before gathering.
+
 \label{exp:deepseekpbs}
-Combines content-aware routing with GPU-friendly block coalescing: low-rank
-query/key projections (as in Experiment~1) first identify the top-scoring
-blocks (as in Experiment~4), and top-$k$ tokens are then selected \emph{within}
-those blocks; selected indices are sorted to guarantee contiguous memory
-reads.
+Combines Experiments 1 and 4: low-rank projections of query and key (as in Experiment 1) identify which blocks score highest (as in Experiment 4). Then the top $k$ tokens are identified from each of these blocks. These token indices are sorted before being gathered together.
+
+
 
 \subsubsection*{Experiment 7: Layer-Adaptive Sparsity}
+
+% Original before Walter (m288):
+% \label{exp:layer-adaptive}
+% Uses a per-layer key budget that begins with broad attention and becomes more
+% sparse in later layers, reflecting the hypothesis that early layers require
+% more context for feature extraction while later layers can reason over fewer
+% selected tokens. The default budgets are 192 keys in early layers, 64 in
+% middle layers, and 32 in late layers.
+% Previous active wording before full Walter pass (m435):
+% \label{exp:layer-adaptive} uses a per layer key budget that starts high (with
+% respect to the overall number of available keys) at the top layers; it is lower in
+% subsequent layers as well. This reflects the idea that top layers have more context
+% and therefore need less input from other layers when extracting features; while
+% later layers will be able to reason about fewer selected inputs. In general, the
+% default budget is 192 keys for the first few layers, 64 for the next couple of
+% layers and finally 32 for the last several layers.
+
 \label{exp:layer-adaptive}
-Uses a per-layer key budget that begins with broad attention and becomes more
-sparse in later layers, reflecting the hypothesis that early layers require
-more context for feature extraction while later layers can reason over fewer
-selected tokens. The default budgets are 192 keys in early layers, 64 in
-middle layers, and 32 in late layers.
+Each layer gets its own key budget, and it shrinks with depth: 192 keys in the first third of the layers, 64 in the middle third, 32 in the last third. The idea was that early layers need wide context to build features, while later layers can work from a few selected tokens.
+
+
 
 \subsubsection*{Experiment 8: Token Dropping}
+
+% Original before Walter (m296):
+% \label{exp:token-drop}
+% Runs three ordinary dense attention layers to extract local features, scores
+% each token's importance by the $\ell_2$ norm of its hidden state, and drops
+% the bottom 30\% of tokens before continuing with a shorter sequence for the
+% remaining layers. \emph{Complexity:} after the drop point, attention cost
+% scales with $\mathrm{keep\_ratio}^2$ while projection and FFN layers scale
+% linearly with $\mathrm{keep\_ratio}$ relative to the undropped sequence. This
+% follows the broader token-pruning literature \citep{goyal2020powerbert,kim2021tokenpruning}.
+% Previous active wording before full Walter pass (m454):
+% \label{exp:token-drop} applies three regular dense attention layers to get the local
+% feature extraction, and $\ell_2$ calculates how important each token is based on the
+% \emph{Complexity:} norm of its hidden state; then it removes the least important
+% 30\%, reducing the sequence length to continue through the rest of the layers. After
+% that $\mathrm{keep\_ratio}^2$ (attention) increases as you go further in the layers,
+% but the $\mathrm{keep\_ratio}$ (projection \& FFN layers) increase at the same rate
+% as if all original tokens were kept. This also fits into the general trend of token
+% pruning from the literature (\citep{goyal2020powerbert,kim2021tokenpruning}).
+
 \label{exp:token-drop}
-Runs three ordinary dense attention layers to extract local features, scores
-each token's importance by the $\ell_2$ norm of its hidden state, and drops
-the bottom 30\% of tokens before continuing with a shorter sequence for the
-remaining layers. \emph{Complexity:} after the drop point, attention cost
-scales with $\mathrm{keep\_ratio}^2$ while projection and FFN layers scale
-linearly with $\mathrm{keep\_ratio}$ relative to the undropped sequence. This
-follows the broader token-pruning literature \citep{goyal2020powerbert,kim2021tokenpruning}.
+Three ordinary dense attention layers run first. Each token is then scored by the $\ell_2$ norm of its hidden state, and the lowest 30\% are dropped before the remaining layers. After the drop, attention score counts shrink by $\mathrm{keep\_ratio}^2$ and projection and FFN work by $\mathrm{keep\_ratio}$, compared with keeping every token.
+
+
 
 \subsubsection*{Experiment 9: Attention Speculation}
-\label{exp:speculation}
-Inspired by speculative decoding \citep{leviathan2023speculative}. Every layer runs a sparse ``fast path''
-(local window plus first/middle/last anchor tokens); every fourth layer
-additionally computes full dense attention as a verifier and adds a
-KL-divergence distillation loss that trains the fast path to mimic full
-attention. At inference, only the fast path executes.
 
-The core complexity still remains  $\bigO(N^2)$ however, since the attention is pre-computed, it accelerates inference greatly. However, the algorithmic time complexity remains unchanged. Wrong speculation also has the same fallback 
+% Original before Walter (m306):
+% \label{exp:speculation}
+% The fast path uses a local window and anchor tokens. During training a
+% dense path can supervise the sparse output. The idea was inspired by
+% speculative decoding \citep{leviathan2023speculative}.
+% Previous active wording before full Walter pass (m470):
+% \label{exp:speculation} The rapid path utilizes an internal window and
+% anchor-tokens. A dense path may be able to supervise the sparse output during the
+% training of this model. This model was developed based on speculative decoding
+% \citep{leviathan2023speculative}.
+
+\label{exp:speculation}
+The fast path uses a local window and anchor tokens. During training, a dense path can supervise the sparse output. The prototype was inspired by verification ideas from speculative decoding \citep{leviathan2023speculative}.
+
+
 
 \subsubsection*{Experiment 10: Grouped-Query Sparse Attention}
-\label{exp:gqa}
-Stacks two memory-saving mechanisms: (a) grouped-query attention compresses
-12 key/value heads into 4 shared groups via mean pooling (a 3$\times$ memory
-reduction), and (b) top-$k$ sparse routing is applied on top of the shared
-groups, so softmax cost drops from $\bigO(N)$ to $\bigO(K)$ per query
-\citep{ainslie2023gqa}.
+
+% Original before Walter (m312):
+% \label{exp:gqa}
+% This prototype combines top-$k$ selection with shared key-value
+% projections for each query head group \citep{ainslie2023gqa}.
+% Previous active wording before full Walter pass (m481):
+% \label{exp:gqa} This prototype merges the top- $k$ selection process with shared
+% key-value projections (per query-head group) \citep{ainslie2023gqa}.
+
+\label{exp:gqa} This prototype merges the top-$k$ selection process with shared
+key-value projections (per query-head group) \citep{ainslie2023gqa}.
+
+
 
 \subsubsection*{Experiment 11: Native Sparse Attention (NSA)}
+
+% Original before Walter (m317):
+% \label{exp:nsa}
+% The NSA design combines compressed blocks, selected blocks and a
+% local sliding window \citep{yuan2025nsa}. The historical encoder prototype
+% was incomplete.
+% Previous active wording before full Walter pass (m491):
+% \label{exp:nsa} The NSA design integrates compressed blocks, selected blocks and a
+% local sliding window \citep{yuan2025nsa}. The Historical Encoder Prototype was
+% unfinished.
+
 \label{exp:nsa}
-This architecture combines three parallel attention branches per
-query : coarse-grained compressed (pooled) attention, fine-grained
-explicitly selected-block attention, and local sliding-window attention --
-whose outputs are fused via learned per-query gates. This experiment is
-marked incomplete (``TODO'') in the codebase at the time of this report; see
-the note at the start of Section~\ref{sec:architectures} and the original NSA
-design \citep{yuan2025nsa}. \\ 
-\emph{Claims of the project:} Achieves sub-quadratic, hardware-aligned
-attention complexity by operating on contiguous blocks rather than scattered
-tokens, targeting significant reductions in memory bandwidth and FLOPs while
-remaining end-to-end trainable and competitive with dense attention on long
-sequences.\\ 
-Classic dense attention
-scales as $\bigO(N^2)$ and spends most of its compute attending to low-weight
-distant tokens at full resolution. NSA separates global gist (compressed
-branch), sharp long-range retrieval (selected-block branch), and local
-context (sliding-window branch), preserving full-sequence information flow
-at a fraction of the memory and compute cost.
+Our NSA-style prototype includes an initial compression of blocks (compressed), a selection of blocks (selected) and a local Sliding Window \citep{yuan2025nsa}. The historical encoder prototype never finished being built.
+
+
 
 \subsubsection*{Experiment 12: S2-HHST}
+% Previous active wording before full Walter pass (m496):
+% \label{exp:s2hhst}
+% This prototype uses local and strided blocks. The early encoder
+% implementation was incomplete.
+
 \label{exp:s2hhst}
-Shard-based hierarchical sparse attention with
-dedicated sink tokens: the sequence is partitioned into shards, attention is
-computed hierarchically within each shard and across shard-level
-representations, and a fixed set of sink tokens remains globally visible to
-all queries. This experiment is likewise marked incomplete (``TODO'') in the
-codebase; see the note at the start of Section~\ref{sec:architectures}.\\
-\emph{Claims of the project:} Replaces the global $\bigO(N^2)$ attention
-matrix with hierarchical shard-level scaling (local intra-shard cost plus
-reduced cross-shard cost), lowering peak activation memory and enabling
-longer context lengths than dense attention under the same hardware budget.\\ 
-Classic attention forces
-every token to attend directly to every other token, creating a quadratic
-bottleneck. Hierarchical sharding avoids all-to-all token interactions while
-still allowing information to propagate across the full sequence, and
-dedicated sink tokens absorb excess softmax probability mass to keep sparse
-attention distributions stable.
+This prototype uses both local and strided blocks. The first version of the encoder implementation was never finished.
+
+
 
 \subsubsection*{Experiment 13: Dynamic Context}
+
+% Original before Walter (m328):
+% \label{exp:dynamic-context}
+% The encoder processes early layers before choosing a shorter sequence for
+% later layers. The encoder cap and the decoder's routed-key budget are
+% separate settings.
+% Previous active wording before full Walter pass (m507):
+% \label{exp:dynamic-context} The encoder is processing earlier layers before it
+% selects a shorter sequence than what will be processed in later layers. Encoder Cap
+% and Decoder Routed Key Budget are two independent parameters.
+
 \label{exp:dynamic-context}
-Extends Token Dropping to arbitrarily long inputs. After three dense early
-layers, tokens are scored by hidden-state $\ell_2$ norm and up to 4096 are
-retained regardless of the original length. Inputs longer than 8192 tokens
-are processed independently by chunk in the early layers, avoiding a full
-input-length attention matrix; late layers always attend over the fixed
-budget. \emph{Complexity:}
-$\bigO(\mathrm{num\_chunks}\times\mathrm{chunk\_size}^2) = \bigO(N \cdot \mathrm{chunk\_size})$
-for early layers plus $\bigO(\mathrm{budget}^2)$ for late layers.
+The encoder processes early layers before selecting a shorter sequence for later layers. The encoder token cap and decoder routed-key budget are independently adjustable parameters.
+
+
 
 \subsubsection*{Experiment 14: Token Drop + DeepSeek Routing}
+
+% Original before Walter (m334):
+% \label{exp:token-drop-deepseek}
+% This hybrid prunes the sequence after the early layers and applies
+% low-rank top-$k$ routing to the surviving tokens. The recorded
+% classification runs used LRA Text.
+% Previous active wording before full Walter pass (m518):
+% \label{exp:token-drop-deepseek} Prune the sequence after the earlier layers and
+% apply Low Rank Top- $k$ Routing to the remaining tokens in this Hybrid.
+% Classification Runs were logged using LRA Text.
+
 \label{exp:token-drop-deepseek}
- Combines Token Dropping with a DeepSeek-style
-low-rank router for two levels of sparsity. Early layers run densely to
-extract local features, 30\% of low-importance tokens (scored by hidden-state
-$\ell_2$ norm) are dropped after layer 3, and subsequent layers apply
-low-rank top-$k$ routing to the shortened sequence. Defaults are top-$k=64$
-and low-rank dimension 16.\\
-\emph{Claims of the project:} Compounds two reductions in late layers:
-dropping tokens shrinks the active sequence length to $N' = 0.7N$ (reducing
-both projection and FFN compute linearly), while top-$k$ routing reduces
-late-layer value aggregation to $\bigO(N' \cdot k)$ using a cheap low-rank
-scoring step ($\bigO(N'^2 d_r)$ with $d_r = 16 \ll d$).\\ Classic attention
-allocates uniform compute to every token and every token pair across all
-layers. By pruning redundant tokens early and restricting the surviving
-tokens to their top-$k$ most relevant keys, this hybrid eliminates both
-token-level redundancy and pairwise attention waste while preserving dense
-feature extraction in the early layers.
+This hybrid prunes the sequence after the early layers and performs low-rank top-$k$ routing on the remaining tokens. Its classification runs were logged with LRA Text.
+
+
 
 \subsubsection*{Experiment 15: Proper Bigger Bird (BigBird-RoBERTa backbone)}
+
+% Original before Walter (m340):
+% \label{exp:proper-bb}
+% The original UTMIST Bigger Bird design is built directly on
+% \texttt{bigbird-roberta-base} \citep{zaheer2020bigbird}. It extends the
+% middle-block attention path with MMR-lite local top-$k$ selection,
+% facility-location global selection \citep{lin2011submodular}, and biased
+% block-wise teleports. Defaults are 128-token fragments, $\max_k=64$, six
+% globals, and four teleports per head. No standalone task-level run is
+% available for this exact configuration; the related ablation below uses the
+% same selection ideas on a BART backbone.
+\begingroup\sloppy
+% Previous active wording before full Walter pass (m535):
+% \label{exp:proper-bb} The design in the first version of the UTMIST Bigger Bird
+% model is based directly on \texttt{bigbird-roberta-base} \citep{zaheer2020bigbird}.
+% In addition to the middle-block attention path of the prior work, it includes
+% MMR-lite local top-$k$ selection, facility-location global selection
+% \citep{lin2011submodular} and teleports that are biased toward the blocks. The
+% defaults are 128-token fragment size ($\max_k=64$), six global selections, and four
+% teleports per head. There is no option to create an independent task-level run for
+% this particular combination of parameters as the related ablation experiment below
+% utilizes the same selection methods on a BART backbone.
+
 \label{exp:proper-bb}
-The original UTMIST Bigger Bird design is built directly on
-\texttt{bigbird-roberta-base} \citep{zaheer2020bigbird}. It extends the
-middle-block attention path with MMR-lite local top-$k$ selection,
-facility-location global selection \citep{lin2011submodular}, and biased
-block-wise teleports. Defaults are 128-token fragments, $\max_k=64$, six
-globals, and four teleports per head. No standalone task-level run is
-available for this exact configuration; the related ablation below uses the
-same selection ideas on a BART backbone.
+The design for the first version of the UTMIST Bigger Bird model was based entirely on the \texttt{bigbird-roberta-base} \citep{zaheer2020bigbird}. This encoder prototype has all the components from prior work, including the middle block attention path, along with MMR-lite local top-$k$, facility location global \citep{lin2011submodular}, and teleports that have been weighted towards blocks. The defaults are 128-token fragments, $\max_k=64$, six global selections, and four teleports per head.
+
+
+\par\endgroup
 
 \subsubsection*{BigBird-Family Ablation}
+
+% Original before Walter (m351):
+% \label{exp:bigbird-family}
+% This separate study compares stock BigBird \citep{zaheer2020bigbird} with a
+% BART-based hybrid using blocked-MMR local selection, facility-location
+% globals, and optional teleports. It evaluates globals alone, local MMR alone,
+% a refined MMR rule, and combinations of MMR, globals, random links, and
+% teleports. Because its backbone differs from Experiment~15 and its global
+% selector differs from Experiment~5, the runs compare variants with
+% different backbones and selection rules.
+% Previous active wording before full Walter pass (m557):
+% \label{exp:bigbird-family} A second comparison study examines stock BigBird
+% \citep{zaheer2020bigbird} versus a hybrid model based upon a BART backbone that
+% incorporates blocked-MMR local selection, facility-location global selections and
+% optionally include teleports. This study assesses the performance of globals alone,
+% MMR alone, a more refined version of MMR, and combinations of MMR, globals, random
+% links, and teleports. Due to differences in their respective backbones and global
+% selectors compared to experiments 15 and 5 respectively, these studies enable
+% comparisons of versions with differing backbones and selection mechanisms.
+
 \label{exp:bigbird-family}
-This separate study compares stock BigBird \citep{zaheer2020bigbird} with a
-BART-based hybrid using blocked-MMR local selection, facility-location
-globals, and optional teleports. It evaluates globals alone, local MMR alone,
-a refined MMR rule, and combinations of MMR, globals, random links, and
-teleports. Because its backbone differs from Experiment~15 and its global
-selector differs from Experiment~5, the results isolate selection mechanisms
-rather than directly compare the numbered Bigger Bird implementations.
+A second comparison study examines stock BigBird \citep{zaheer2020bigbird} versus a hybrid version which uses BART as the backbone but utilizes Blocked-MMR (blocked Maximal Marginal Relevance) for its local selection; Facility-Location for Global Selections and Teleportation options. This study evaluates globals-only, MMR-only, a new MMR design and combinations of globals, MMR, random links and teleportation. Because its backbone differs from Experiment 15 and its global selector differs from Experiment 5, these runs compare variants with both different backbones and different selection methods.
+
+
 
 \subsubsection*{Experiment 16: Free NSA}
-Parameter-free / untrained NSA-style multi-branch routing (window +
-compressed + selected). Used as a zero-shot R1 screen; learned compressors
-and gates that are never trained fail retrieval in this setting.
+
+% Original before Walter (m361):
+% Parameter-free / untrained NSA-style multi-branch routing (window +
+% compressed + selected). Used as a zero-shot R1 screen; learned compressors
+% and gates that are never trained fail retrieval in this setting.
+% Previous active wording before full Walter pass (m572):
+% Untrained/parameter free NSA style routing with multiple branches
+% (selected+compressed+window) used as a zero shot R1 screen; gate and compressor
+% models which were never trained do not function correctly under this condition.
+
+Untrained, parameter-free NSA-style routing with multiple branches
+(selected+compressed+window) used as a zero-shot R1 screen; gate and compressor
+models which were never trained do not function correctly under this condition.
+
+
 
 \subsubsection*{Experiment 17: Coarse-to-Fine Routing}
-Two-stage content routing: select top blocks, then top-$k$ tokens within
-those blocks. Screens show that fine-token budget dominates block coverage at
-long context.
+
+% Original before Walter (m366):
+% Two-stage content routing: select top blocks, then top-$k$ tokens within
+% those blocks. Screens show that fine-token budget dominates block coverage at
+% long context.
+% Previous active wording before full Walter pass (m582):
+% Routing to Content using two stages: select top blocks; within these blocks find top
+% $k$ tokens. The screens also demonstrate how fine token budgets will dominate block
+% coverage at longer context lengths.
+
+Content routing in two stages: select the top blocks, then find the top $k$ tokens within those blocks. These screens show that at long context, the fine-token budget matters more than block coverage.
+
+
 
 \subsubsection*{Experiment 18: Confidence-Gated Multi-Resolution}
-Local window plus a low-rank causal linear branch and a head-shared routed
-global correction. Validation remains preliminary relative to Bigger Bird v3.
+
+% Original before Walter (m371):
+% Local window plus a low-rank causal linear branch and a head-shared routed
+% global correction. Validation remains preliminary relative to Bigger Bird v3.
+% Previous active wording before full Walter pass (m591):
+% A combination local window, a low rank causal linear branch and a globally routed
+% correction shared via a head. Preliminary validation exists relative to the Bigger
+% Bird V3 model.
+
+A combination of a local window, a low-rank, causal-linear branch, and a global routing path for corrections that is shared across heads. Its validation is still preliminary compared with Bigger Bird v3. 
+
+
+
+
 
 \subsubsection*{Experiment 19: Bigger Bird Flash}
-An earlier Flash / Triton sparse-prefill prototype that preceded the final
-v3 configuration. Retained in screening tables; superseded by Bigger Bird v3
-for the main R1 claims.
+
+% Original before Walter (m375):
+% An earlier Flash / Triton sparse-prefill prototype that preceded the final
+% v3 configuration. Retained in screening tables; superseded by Bigger Bird v3
+% for the main R1 claims.
+% Previous active wording before full Walter pass (m601):
+% Earlier Flash/Triton prototype of sparse-preferred v2, but before final v3. Listed
+% as a "screening" option, because it was replaced by Bigger Bird v3 for the major R1
+% claim.
+
+An earlier Flash/Triton sparse-prefill prototype that came before the final v3 configuration. It is kept in the screening tables, but Bigger Bird v3 replaced it for the main R1 claims.
+
 
 
 \subsubsection*{Experiment 20: Real Long-Context Benchmark Harness}
-Paired dense / Bigger Bird evaluation on LongCodeQA, Code.Debug, and
-LongBench~v2. The full H100 matched suite (1{,}178 examples, 130K prompt cap)
-is the primary real-benchmark evidence in Section~\ref{sec:r1-benchmark}.
+
+% Original before Walter (m380):
+% Paired dense / Bigger Bird evaluation on LongCodeQA, Code.Debug, and
+% LongBench~v2. The full H100 matched suite (1{,}178 examples, 130K prompt cap)
+% is the primary real-benchmark evidence in Section~\ref{sec:r1-benchmark}.
+% Previous active wording before full Walter pass (m611):
+% LongCodeQA, Code.Debug, and LongBench v2 paired dense/BigBird evaluations; the full
+% H100 matched suite (1{,}178 examples, 130K prompt limit) constitutes the primary
+% evidence for real benchmarks in Section \ref{sec:r1-benchmark}.
+
+Paired dense/Bigger Bird evaluations on LongCodeQA, Code.Debug, and LongBench v2; the full matched H100 suite (1,178 samples and a max prompt length of 130,000 tokens) is the main real-benchmark evidence in Section \ref{sec:r1-benchmark}.
+
+
 
 \subsubsection*{Experiment 21: Kascade / Cache Variants}
-Follow-up study of routing reuse across layers and KV-cache eviction /
-compression at long context, including held-out fact retention probes near
-1M tokens. Cross-layer route reuse is incompatible with per-layer eviction
-when cache slots no longer refer to the same tokens.
-\newpage
+% Previous active wording before full Walter pass (m616):
+% Follow-up study of routing reuse across layers and KV-cache eviction /
+% compression at long context, including held-out fact retention probes near
+% 1M tokens. Cross-layer route reuse is incompatible with per-layer eviction
+% when cache slots no longer refer to the same tokens.
+
+A follow-on experiment that tests whether routes can be reused between layers, along with KV-cache eviction and compression at very long context lengths (i.e., approximately 1M tokens). The reuse of routes between layers cannot work when the eviction strategy applied per layer causes each slot within the cache to refer to entirely different tokens.
+
+
 \section{Experimental Setup}
 \label{sec:setup}
 
 \subsection{Objectives}
 \label{sec:objectives}
 
-The evaluation addresses four objectives. The first two support the main
-claims; the last two indicates how the final design was achieved.
+% Previous active wording before full Walter pass (m626):
+% The first two evaluation objectives concern the decoder benchmarks. The other two concern design choices from earlier experiments.
+
+The first two evaluation objectives concern the decoder benchmarks. The other two concern design choices from earlier experiments.
+
+
 \begin{enumerate}
-  \item Test whether \textbf{context-aware sparse prefill preserves dense answer
-    quality} on real long-context benchmarks (Table~\ref{tab:r1-benchmark}).
-  \item Measure \textbf{prefill time, decode speed, and peak memory} under a matched
+  \item
+% Original before Walter (m397):
+% Test whether \textbf{context-aware sparse prefill preserves dense answer
+%     quality} on real long-context benchmarks (Table~\ref{tab:r1-benchmark}).
+% Previous active wording before full Walter pass (m632):
+% Determine if \textbf{context-aware sparse prefill preserves dense answer
+% quality} can be verified using real long-context benchmarking (see Table
+% \ref{tab:r1-benchmark}).
+
+Does \textbf{context-aware sparse prefill preserve dense answer
+quality} on real long-context benchmarks? (See Table \ref{tab:r1-benchmark}.)
+
+
+  \item
+% Original before Walter (m399):
+% Measure \textbf{prefill time, decode speed, and peak memory} under a matched
+%     dense baseline into the 32K--130K regime, with pilots beyond 500K tokens
+%     (Tables~\ref{tab:r1-benchmark}--\ref{tab:1m-evals}).
+% Previous active wording before full Walter pass (m640):
+% Find \textbf{prefill time, decode speed, and peak memory} using an equivalent dense
+% baseline through the range of 32k-130k, as well as test pilot methods greater than
+% 500k token limits (Tables \ref{tab:r1-benchmark}-\ref{tab:1m-evals}).
+
+Measure \textbf{prefill time, decode speed, and peak memory} under a matched
     dense baseline into the 32K--130K regime, with pilots beyond 500K tokens
     (Tables~\ref{tab:r1-benchmark}--\ref{tab:1m-evals}).
-  \item Identify \textbf{which routing mechanisms retain near-dense accuracy} in
-    synthetic retrieval screens
-    (Tables~\ref{tab:screening}--\ref{tab:v3-ablate}).
-  \item Characterize how \textbf{attention-kernel time, latency, and memory scale
+
+
+  \item
+% Original before Walter (m402):
+% Identify \textbf{which routing mechanisms retain near-dense accuracy} in
+%     synthetic retrieval screens
+%     (Tables~\ref{tab:screening}--\ref{tab:v3-ablate}).
+% Previous active wording before full Walter pass (m648):
+% Identify \textbf{which routing mechanisms retain near-dense accuracy} in synthetic
+% search screens (Tables \ref{tab:screening}-\ref{tab:v3-ablate}).
+
+Find out \textbf{which routing schemes still retrieve almost as well as dense} in our synthetic screens (Tables \ref{tab:screening}--\ref{tab:v3-ablate}).
+
+
+  \item % Previous active wording before full Walter pass (m650):
+% Characterize how \textbf{attention-kernel time, latency, and memory scale
+%     with sequence length} for early encoder-scale variants on IMDb reviews
+%     (Section~\ref{sec:developmental}).
+
+Characterize how \textbf{attention-kernel time, latency, and memory scale
     with sequence length} for early encoder-scale variants on IMDb reviews
     (Section~\ref{sec:developmental}).
+
+
 \end{enumerate}
 
 \subsection{Evaluation suites}
 \label{sec:dataset}
 
-\textbf{Primary (current).} The main quantitative claims use \texttt{BF16
-R1-Distill-Llama-8B}~\citep{Guo_2025} under a paired dense baseline on three
-real long-context benchmarks:
-\begin{itemize}
-  \item \textbf{LongCodeQA}~\citep{rando2025longcodebenchevaluatingcodingllms}
-    repository comprehension (32K / 64K / 128K buckets, plus a 1M-token pilot);
-  \item \textbf{InfiniteBench Code.Debug}~\citep{zhang-etal-2024-bench} bug
-    localization;
-  \item \textbf{LongBench~v2}~\citep{bai-etal-2025-longbench} multi-domain
-    long-context reasoning.
-\end{itemize}
-Separately, synthetic \textbf{RULER} needle-in-a-haystack
-tests~\citep{hsieh2024ruler} were used during method development to analyze
-candidate designs, and they are not part of the main claims.
+% Previous active wording before full Walter pass (m658):
+% \textbf{Primary (current).} The main quantitative claims use \texttt{BF16
+% R1-Distill-Llama-8B}~\citep{Guo_2025} under a paired dense baseline on three
+% real long-context benchmarks:
 
-Table~\ref{tab:suites} summarizes the three real suites. All three are
-four-way multiple choice, so chance accuracy is 25\%. Code.Debug and
-LongBench~v2 are hard enough that even dense attention scores close to
-chance (Section~\ref{sec:results}). Scoring and timing details are given in
-Section~\ref{sec:protocol}.
+\textbf{Primary (current).} The main numbers come from BF16 R1-Distill-Llama-8B \citep{Guo_2025}, run against a paired dense baseline on three real long-context benchmarks:
+
+
+\begin{itemize}
+  \item % Previous active wording before full Walter pass (m662):
+% \textbf{LongCodeQA}~\citep{rando2025longcodebenchevaluatingcodingllms}
+%     repository comprehension (32K / 64K / 128K buckets);
+
+\textbf{LongCodeQA}~\citep{rando2025longcodebenchevaluatingcodingllms}
+    repository comprehension (32K / 64K / 128K buckets);
+
+
+  \item % Previous active wording before full Walter pass (m664):
+% \textbf{InfiniteBench Code.Debug}~\citep{zhang-etal-2024-bench} bug
+%     localization;
+
+\textbf{InfiniteBench Code.Debug}~\citep{zhang-etal-2024-bench} bug
+    localization;
+
+
+  \item % Previous active wording before full Walter pass (m666):
+% \textbf{LongBench~v2}~\citep{bai-etal-2025-longbench} multi-domain
+%     long-context reasoning.
+
+\textbf{LongBench~v2}~\citep{bai-etal-2025-longbench} multi-domain
+    long-context reasoning.
+
+
+\end{itemize}
+
+% Original before Walter (m424):
+% Separately, synthetic \textbf{RULER} needle-in-a-haystack
+% tests~\citep{hsieh2024ruler} were used during method development to analyze
+% candidate designs, and they are not part of the main claims.
+% Previous active wording before full Walter pass (m674):
+% Synthetic \textbf{RULER} Needle-In-A-Haystack Tests (and associated results)
+% \citep{hsieh2024ruler} were developed separately, during method development, for
+% analysis of potential candidate designs and are therefore not included in the main
+% body of claims.
+
+Synthetic \textbf{RULER} needle-in-a-haystack tests \citep{hsieh2024ruler} were used separately during the method development process to provide an assessment of potential design candidates and have been excluded from the principal claims.
+
+
+
+
+% Original before Walter (m428):
+% Table~\ref{tab:suites} summarizes the three real suites. All three are
+% four-way multiple choice, so chance accuracy is 25\%. Code.Debug and
+% LongBench~v2 are hard enough that even dense attention scores close to
+% chance (Section~\ref{sec:results}). Scoring and timing details are given in
+% Section~\ref{sec:protocol}.
+% Previous active wording before full Walter pass (m686):
+% The three real suites of Table \ref{tab:suites} were all multiple-choice tests, each
+% with four choices; therefore, chance answers could be made in 25\% of cases.
+% Debug.Code and LongBench V2 were sufficiently difficult that even those who paid
+% relatively dense attention scored as closely to random guessing (Section
+% \ref{sec:results}) on these two. Details about how the scoring and time constraints
+% of the test will be carried out can be found in Section \ref{sec:protocol}.
+
+Every suite in Table \ref{tab:suites} is four-way multiple choice, so guessing gets 25\%. Code.Debug and LongBench v2 are hard enough that both arms land close to that (Section \ref{sec:results}). Section \ref{sec:protocol} has the scoring and timing details.
+
+
 
 \begin{table}[ht]
   \centering
@@ -532,63 +1076,113 @@ Section~\ref{sec:protocol}.
   \end{tabular}
 \end{table}
 
-\textbf{Developmental (supporting).} Earlier work used \textbf{IMDb}
-sentiment classification on BART / BigBird-RoBERTa at fixed lengths
-\citep{maas2011imdb}, plus exploratory \textbf{Long Range Arena (LRA)}
-ListOps and Text runs \citep{tay2021lra}. Most LRA runs did not rise above
-chance or majority-class accuracy, so they are reported only in the appendix.
-Those smaller-scale experiments document how the project searched
-architectures, observed early scaling trends, and chose content-aware
-routing. They explain how we arrived at Bigger Bird v3; they are not the
-primary long-context claim.
+% Previous active wording before full Walter pass (m719):
+% \textbf{Developmental (supporting).} Earlier work used \textbf{IMDb}
+% sentiment classification with both fixed-length and dynamically padded
+% inputs \citep{maas2011imdb}, plus exploratory \textbf{Long Range Arena (LRA)}
+% ListOps and Text runs \citep{tay2021lra}. The appendix includes the
+% additional classification runs.
+
+\textbf{Developmental (supporting).} Our earlier work applied \textbf{IMDb} sentiment analysis using fixed-length as well as dynamically padded input \citep{maas2011imdb}, while also conducting some exploratory \textbf{Long Range Arena (LRA)} ListOps and Text runs \citep{tay2021lra}. Additional classification results are provided in the Appendix.
+
+
 
 \subsection{Experimental Protocol}
 \label{sec:protocol}
 
-\paragraph{Current R1 protocol.}
-Primary runs use \texttt{BF16 R1-Distill-Llama-8B} on a single H100 80~GB with batch
-size 1, comparing a paired dense baseline (HF SDPA under PyTorch's default
-backend dispatch, which selects the FlashAttention kernel for causal BF16
-inputs on the H100) against Bigger Bird v3. Both arms see identical prompts.
-Prompts are capped at 130{,}000 tokens; longer prompts are middle-truncated,
-because the task instructions and the question sit at the start and end of
-each prompt. Prefill is a full-prompt forward with MLP chunking (8{,}192
-tokens). Before timing, each arm runs two warmup forwards on synthetic
-20{,}000- and 20{,}001-token prompts so that the Triton kernels are compiled
-and specialized. Each item is then prefilled once per arm, and the reported
-prefill times are means over items, not over repeated runs of the same item.
-Decode timing uses a separate 16-step greedy CUDA-graph probe; it measures
-speed only, not the quality of generated text or patch success.
+\paragraph{Matched R1 runs.}
+% Previous active wording before full Walter pass (m729):
+% We compared dense SDPA and Bigger Bird on one H100 80~GB in BF16 with
+% batch size 1. Both arms within each run used the same local checkpoint
+% and prompt tokens. The runner middle-truncated prompts exceeding 130{,}000
+% tokens. Both arms used 8{,}192-token MLP chunks and in-place residual
+% updates. Each arm warmed up at 20{,}000 and 20{,}001 tokens, then ran one
+% timed forward per example. The runtime metadata records PyTorch
+% 2.13.0+cu130 and Transformers 5.15.1.
 
-Accuracy is read from the first answer-token distribution, renormalized over
-the four options A--D. We score without chain-of-thought generation,
-following the no-CoT setting of LongBench~v2: the prompt ends with an empty
-think block and the cue ``The correct answer is ('', so the answer letter
-depends only on the prefill. This isolates the effect of sparse prefill from
-the variance of long reasoning traces and keeps the runs within the compute
-budget. The matched suite completed every listed item in both arms with no
-OOM. A separate LongCodeQA 1M pilot uses no-KV-cache full-prompt forwards on
-identical untruncated prompts.
+We compared dense SDPA and Bigger Bird on one H100 80~GB in BF16 with
+batch size 1. Both arms within each run used the same local checkpoint
+and prompt tokens. The runner middle-truncated prompts exceeding 130{,}000
+tokens. Both arms used 8{,}192-token MLP chunks and in-place residual
+updates. Each arm warmed up at 20{,}000 and 20{,}001 tokens, then ran one
+timed forward per example. The runtime metadata records PyTorch
+2.13.0+cu130 and Transformers 5.15.1.
 
-All runs use PyTorch 2.13.0 (CUDA 13.0), transformers 5.15.1, and the Triton
-release bundled with that PyTorch build, together with the corrected R1
-tokenizer; results produced before the tokenizer fix are excluded.
 
-\paragraph{Developmental encoder protocol.}
-Earlier work used an isolated attention-kernel benchmark (CUDA, 10 timing
-trials, 128--32{,}768 tokens) and BART fine-tuning on IMDb at fixed lengths
-(256--65{,}536 tokens), recording F1, accuracy, training time, peak memory,
-and inference latency. Length and metric coverage vary by architecture;
-comparisons are made only at matched lengths. Those runs remain single-seed
-estimates and are treated as developmental evidence.
+
+
+% Original before Walter (m478):
+% We score the highest-probability answer among A--D from the prefill
+% logits. The prompt supplies the answer cue directly, so generating a
+% reasoning trace is unnecessary for this protocol. A separate 16-step
+% greedy CUDA-graph probe measures decode latency. All arms completed
+% the listed R1 prompts.
+% Previous active wording before full Walter pass (m744):
+% For this protocol, we select the top-ranked response from options A-D based upon
+% prefill logits generated by the model. The response cue comes from the question
+% prompt itself. Since there is no need to generate a reasoning trace for the response
+% cues provided in this way, it follows that the decoding process has negligible
+% overhead relative to compute time. A 16 step CUDA graph probe, designed to measure
+% decode latency, is used separately. All of the arms answered all of the R1 prompts
+% listed.
+
+We take whichever of A--D has the highest prefill logit as the answer. Since the prompt already ends with the answer cue, nothing is generated for scoring. Decode latency comes from a separate 16-step greedy CUDA-graph probe. Every arm got through all of the R1 prompts.
+
+
+
+\paragraph{1M-bucket pilot.}
+% Previous active wording before full Walter pass (m753):
+% Both arms used the same H100 within each batch of BF16 Nemotron UltraLong 8B runs.
+% We warmed every prompt in both arms before timing it. Both forwards used the same
+% untruncated token IDs with KV caching disabled.
+
+Both arms used the same H100 within each batch of BF16 Nemotron UltraLong 8B runs.
+We warmed every prompt in both arms before timing it. Both forwards used the same
+untruncated token IDs with KV caching disabled.
+
+
+
+\paragraph{Encoder experiments.}
+
+% Original before Walter (m490):
+% The kernel benchmark timed ten CUDA trials at each shape. Batch size
+% was four through 4{,}096 tokens and one from 8{,}192 tokens onward.
+% The IMDb archive includes both fixed-length and dynamically padded runs
+% with different sample counts and training schedules. Several BART
+% prototypes used a mean-pooled encoder classifier, whereas the archived
+% dense path used the stock BART sequence classifier. End-to-end latency
+% and memory ratios therefore include differences outside attention.
+% Previous active wording before full Walter pass (m767):
+% The kernel timing included ten CUDA trials for each of the tested shapes. The batch
+% sizes were 4-4096 and one at 8192 or greater. The IMDb dataset is comprised of fixed
+% length and dynamic padding sequences that contain varying numbers of samples and
+% different training schemes. Many versions of BART used an average pooled encoder
+% classifier while the archived version used the stock BART sequence classifier.
+% Therefore, end to end latency and memory ratios will vary based on differing areas
+% of attention (outside attention).
+
+Timing included ten CUDA trials for each shape being evaluated. Batch size was four through 4,096 tokens and one from 8,192 tokens onward. The archived IMDb runs mix fixed-length and dynamically padded inputs, with different sample counts and training schedules. Several BART prototypes used a mean-pooled encoder classifier, while the archived dense path used the standard BART sequence classifier. These differences will cause end-to-end latency and memory ratio variations due to differences outside attention.
+
+
 
 \subsection{Metrics}
 \label{sec:metrics}
 
-Table~\ref{tab:metrics} defines the metrics used in this report. For the
-current R1 claims, A--D accuracy, prefill time, decode ms/token, and peak
-allocated memory are primary. F1 and related IMDb / kernel metrics apply to
-the developmental encoder experiments in Section~\ref{sec:developmental}.
+
+% Original before Walter (m501):
+% Table~\ref{tab:metrics} defines the metrics used in this report. For the
+% current R1 claims, A--D accuracy, prefill time, decode ms/token, and peak
+% allocated memory are primary. F1 and related IMDb / kernel metrics apply to
+% the developmental encoder experiments in Section~\ref{sec:developmental}.
+% Previous active wording before full Walter pass (m784):
+% Metrics are defined in Table \ref{tab:metrics}. Accuracy (A-D), Prefill Time, Decode
+% MS/Token, Peak Allocated Memory are primary metrics for the current R1 claims. F1
+% and other metrics referenced under "Imdb/kernel" relate to the experimental
+% development encoder in section \ref{sec:developmental}.
+
+Metrics can be found in Table \ref{tab:metrics}. A--D accuracy along with prefill time, decode ms/token and peak allocated memory are the primary metrics for the R1 claims. F1 and the other IMDb/kernel metrics refer to the developmental encoder experiments in Section \ref{sec:developmental}.
+
+
 
 \begin{table}[ht]
   \centering
@@ -606,55 +1200,53 @@ the developmental encoder experiments in Section~\ref{sec:developmental}.
       ($>1$ favors BB) & $\times$ \\
     Median paired ratio & Median over examples of dense / BB prefill time;
       robust to a few very long prompts & $\times$ \\
-    Decode speed & CUDA-graph probe 
-    
-    
-    & ms/token \\
-    Peak memory & Max CUDA allocated over prefill (+ short decode) & GB \\
+Decode latency & Mean latency in the 16-step CUDA-graph probe & ms/token \\
+
+    Peak memory & Maximum CUDA allocation per prompt, averaged across prompts when indicated & GB \\
     F1 & IMDb sentiment quality (developmental) & 0--1 \\
     Attention forward time & Isolated kernel runtime (developmental) & ms \\
     Training time & Wall-clock training time (developmental) & s \\
-    OOM boundary & Longest completed context without OOM & tokens \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Accuracy differences between the paired arms are tested with an exact
-McNemar test on per-example correctness. A non-significant result is not
-evidence of equivalence, so we report the paired difference alongside the
-$p$-value.
+
+% Original before Walter (m532):
+% We use the exact McNemar test on paired answer correctness. Statistical equivalence
+% would require a separate test.
+% Previous active wording before full Walter pass (m819):
+% The exact McNemar test is used for testing statistical equivalence to paired answer
+% correctness.
+
+We use the exact McNemar test to assess paired differences in answer correctness; it is not an equivalence test.
+
+
 
 \section{Results}
 \label{sec:results}
 \label{sec:r1-benchmark}
 
-% This section reports the primary evidence for Bigger Bird v3: matched
-% long-context evaluation on R1-Distill-Llama-8B, then the synthetic screens and
-% ablations that connect earlier prototypes to the final design. Developmental
-% encoder-scale IMDb / kernel experiments follow in
-% Section~\ref{sec:developmental} as the rationale and scaling scaffold behind
-% that path.
-
-
-We provide empirical validation of our Bigger Bird v3 model through long context matching with R1-Distill-Llama-8B. We also include several synthetic experiments and ablation studies to show how prototype models were developed into the final model. Developmental encoder-scale IMDb / kernel experiments follow in
-Section~\ref{sec:developmental} as the rationale and scaling scaffold behind
-that path.
-
-
 \subsection{Matched R1 long-context benchmarks}
 
-% The tables below summarize the matched evaluation of Bigger Bird v3 (BB)
-% against dense attention using BF16 R1-Distill-Llama-8B on a single H100 80 GB GPU (updated November 2, 2026). Both methods were evaluated on 1,178 paired examples across LongCodeQA (repository comprehension), Code.Debug (bug localization), and LongBench v2 (long-context reasoning). Accuracy was measured using first-token multiple-choice predictions (A--D), while prefill latency was measured through full-prompt forwards and decode speed through a separate 16-step CUDA-graph probe. 
 
-The tables compare Bigger Bird v3 (BB) and dense attention on BF16 R1-Distill-Llama-8B (Nov 2, 2026) running on one H100 80 GB GPU. Both models are evaluated on 1,178 pairs in LongCodeQA (understanding code), InfiniteBench Code.Debug (bug localization), and LongBench v2 (long context reasoning). Accuracy is obtained by predicting the first token (A--D). Latency of prefill and decoding speeds are obtained from full prompt evaluation. Speed of decoding is also determined via a further 16-step CUDA-graph probe.
+% Original before Walter (m541):
+% Both arms ran on an H100 80~GB with BF16 R1-Distill-Llama-8B. They saw the same
+% 1{,}178 prompts. A full-prompt forward measures prefill, and a separate 16-step
+% CUDA-graph probe measures decode.
+% Previous active wording before full Walter pass (m833):
+% Each group had an H100 80 GB using BF16 R1-Distill-Llama-8B. Both groups were shown
+% the same 1{,}178 prompts. Full prompt forwarding will measure the prefill time, and
+% a separate CUDA graph probe will measure the decode time.
+
+Both arms ran BF16 R1-Distill-Llama-8B on an 80 GB H100 and saw the same 1,178 prompts. Prefill time is one full-prompt forward; decode time comes from the separate CUDA-graph probe.
+
 
 
 \begin{table}[ht]
   \centering
   \small
-  \caption{Matched R1 benchmark: dense vs.\ Bigger Bird v3 (H100 80~GB, BF16,
-  130K prompt cap). Prefill ratio is mean dense time / mean BB time; above
-  $1\times$ favors Bigger Bird.}
+  \caption{Matched R1 results on H100 80~GB in BF16. The prompt cap was 130K. The prefill ratio
+divides mean dense time by mean Bigger Bird time.}
   \label{tab:r1-benchmark}
   \begin{tabular}{@{}lrrrr@{}}
     \toprule
@@ -669,20 +1261,71 @@ The tables compare Bigger Bird v3 (BB) and dense attention on BF16 R1-Distill-Ll
   \end{tabular}
 \end{table}
 
-% The LongCodeQA 128k subset averaged approximately 88K tokens and achieved a median paired prefill ratio of $0.99\times$. Mean decode latency was nearly identical between dense attention and Bigger Bird, ranging from 10.42 to 15.33 ms/token from dense and 10.41 to 15.34 ms/token for Bigger Bird across the five benchmark subsets. Pooled accuracy was 35.3\% for dense attention (416/1178) and 34.6\% for Bigger Bird (407/1178). The paired McNemar test ($p \geq 0.683$) did not establish statistical equivalence. Prompts exceeding 130K were middle-truncated in Code.Debug (136/394) and LongBench~v2 (186/503). These accuracy measurements reflect first-token answer selection rather than successful code patching or repair. 
 
-LongCodeQA (128k) had an average context length of 88K tokens. The pairwise prefill ratios were on average $0.99\times$. Decode latencies were similar between the different models (dense attention: 10.42-15.33 ms per token; Bigger Bird: 10.41-15.34 ms per token). Overall, accuracy was 35.3\% (416/1178) for dense attention and 34.6\% (407/1178) for Bigger Bird. Statistical equivalence could not be concluded from the pairwise McNemar test ($p \geq 0.683$). For prompts longer than 130K, truncation occurred in the middle of the prompt (Code.Debug: 136/394; LongBench~v2: 186/503). These accuracy scores indicate the model selected an answer at the first token and do not correspond to successful patching or repair.
+% Original before Walter (m564):
+% Over the five subsets, dense attention answered 416 of 1{,}178 items
+% correctly (35.3\%) and Bigger Bird answered 407 (34.6\%).
+% Per-subset exact McNemar tests gave $p\geq0.683$. These tests do not
+% establish equivalence. At 128K, the ratio of mean prefill times was
+% $1.09\times$, while the median of the per-prompt ratios was $0.99\times$.
+% Mean decode latency was within 0.02~ms/token of dense in each subset
+% (Table~\ref{tab:r1-decode}). The eviction arm shortened the decode probe
+% on the three longer subsets while increasing measured peak allocation on
+% all five (Table~\ref{tab:r1-evict}). Eviction occurs after the answer
+% logits are computed, so matching answer accuracy does not assess the
+% evicted cache.
+% Previous active wording before full Walter pass (m869):
+% Across the 5 subsets, Dense Attention answered 416/1178 (35.3\%), while Bigger Bird
+% answered 407/1187 (34.6\%). Exact McNemar Tests on each subset did provide
+% $p\geq0.683$. However, these tests DO NOT indicate equivalence. The mean time to
+% perform a refill at 128K was $1.09\times$, while the median of the time to perform a
+% refill per prompt was $0.99\times$. All 5 subsets had a mean decode latency
+% difference < 0.02ms/token vs Dense Attention (see Table \ref{tab:r1-decode}). While
+% the Eviction Arm decreased the decode time probe across the 3 longest prompts, it
+% increased the measured Peak Allocation time across all 5 prompts (See Table
+% \ref{tab:r1-evict}). Since eviction is performed AFTER the Answer Logits have been
+% calculated, simply matching Answer Accuracy does NOT measure the performance of an
+% Evicted Cache.
+
+Over the five subsets, dense attention correctly answered 416 / 1178 (or 35.3\%) while Bigger Bird answered 407 / 1178 (or 34.6\%).
+Exact McNemar tests for each subset gave $p\geq0.683$. These tests do not establish equivalence. 
+The ratio of mean prefill times in the LongCodeQA 128K bucket was $1.09\times$.
+The median paired prefill ratio in that bucket was $0.99\times$.
+In all cases (five) the mean decode latency differences between dense attention and Bigger Bird were less than 0.02 ms/token (see Table \ref{tab:r1-decode}).
+While the eviction arm reduced the decode time probe for the three longer subsets, it increased the mean peak allocation for all five subsets (see Table \ref{tab:r1-evict}).
+
+Since eviction leaves the prefill attention outputs used for the answer logits unchanged, matching answer accuracy does not evaluate the evicted cache.
+
+
 
 \begin{table}[ht]
   \centering
   \small
+  \caption{R1 decode time and mean peak allocation. Peak allocation encompasses prefill and the
+16-step decode probe.}
+  \label{tab:r1-decode}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Benchmark & Decode dense / BB (ms/token) & Peak dense / BB (GB) \\
+    \midrule
+    LongCodeQA 32K  & 10.42 / 10.41 & 21.2 / 20.9 \\
+    LongCodeQA 64K  & 12.08 / 12.08 & 26.7 / 25.7 \\
+    LongCodeQA 128K & 14.06 / 14.08 & 33.4 / 32.3 \\
+    Code.Debug     & 15.33 / 15.34 & 37.0 / 35.7 \\
+    LongBench v2   & 13.76 / 13.77 & 34.3 / 31.9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\begin{table}[ht]
+  \centering
+  \small
   \caption{KV eviction arm (\texttt{bb\_evict64k}: sink 64 + window 16{,}384 +
-  up to 65{,}536 extra selected middle positions). Eviction is applied after
-  prefill logits, so first-token QA matches BB v3 by construction.}
+  up to 65{,}536 extra selected middle positions). Eviction leaves
+  prefill attention outputs unchanged, so first-token QA matches BB v3 by construction.}
   \label{tab:r1-evict}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
-    Benchmark & BB / +evict accuracy & Decode BB / +evict (ms/tok) & Peak BB / +evict (GB, mean) \\
+    Benchmark & Accuracy BB / +evict & Decode (ms/token) & Peak (GB) \\
     \midrule
     LongCodeQA 32K  & 67.3\% / 67.3\% & 10.41 / 10.53 & 20.9 / 22.9 \\
     LongCodeQA 64K  & 63.2\% / 63.2\% & 12.08 / 12.20 & 25.7 / 30.8 \\
@@ -717,49 +1360,80 @@ LongCodeQA (128k) had an average context length of 88K tokens. The pairwise pref
 \begin{table}[ht]
   \centering
   \small
-  \caption{Exp~21 held-out fact retention near 1M tokens (25 prompts,
-  4 facts each). No dense BF16 full-cache quality baseline; decode values
-  are estimates.}
+  \caption{Experiment~21 fact recall on H100 with Nemotron UltraLong 8B (25 prompts, four facts
+each). The table gives measured prefill medians. Dense BF16 full-cache fact recall
+was unavailable.}
   \label{tab:1m-exp21}
   \begin{tabular}{@{}lrr@{}}
     \toprule
     Cache setting & Fact recall & Median prefill \\
     \midrule
-    Eviction keep 16K  & 62\% & 63~s \\
-    Eviction keep 64K  & 85\% & 63~s \\
-    Eviction keep 128K & 86\% & 63~s \\
-    4-bit full cache   & 91\% & 72--78~s \\
+    Eviction: 16K extra keys  & 62\% & 63~s \\
+    Eviction: 64K extra keys  & 85\% & 63~s \\
+    Eviction: 128K extra keys & 86\% & 63~s \\
+    4-bit full cache, uniform codebook & 91\% & 72~s \\
+    4-bit full cache, optimized codebook & 92\% & 78~s \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-% The LongCodeQA test measures first-answer logits from full-prompt forwards without KV cache, rather than decoding or cache retention. Out of 50 prompts, 18 have been evaluated, yielding a median paired prefill speedup of $9.48\times$; the remaining 32 have yet to be tested. 
+% Previous active wording before full Walter pass (m960):
+% The LongCodeQA result covers 18 of the 50 official 1M-bucket prompts.
+% The ratio of mean forward times was $10.23\times$ and the median of
+% paired ratios was $9.48\times$. Bigger Bird answered three prompts
+% correctly that dense missed and missed one that dense answered correctly
+% (exact McNemar $p=0.625$). Mean peak allocation was 54.2~GB for dense
+% and 48.3~GB for Bigger Bird. This pilot measures the first answer after
+% a full forward. It leaves 32 prompts and autoregressive decode unmeasured.
+
+The LongCodeQA result covers 18 of the 50 official 1M-bucket prompts.
+The ratio of mean forward times was $10.23\times$ and the median of
+paired ratios was $9.48\times$. Bigger Bird answered three prompts
+correctly that dense missed and missed one that dense answered correctly
+(exact McNemar $p=0.625$). Mean peak allocation was 54.2~GB for dense
+and 48.3~GB for Bigger Bird. This pilot measures the first answer after
+a full forward. It leaves 32 prompts and autoregressive decode unmeasured.
 
 
-% No KV caching is used in the LongCodeQA experiment. Hence, we only measure first answer logit values. We do not measure 32 prompts. The median ratio of pairs in measured prompts is $9.48\times$.
 
+% Previous active wording before full Walter pass (m968):
+% For synthetic RULER, the prompts matched but dense ran on a B200 with a
+% CPU-offloaded BF16 cache and Bigger Bird ran on an H100. The multi-query
+% scorer checked for answer strings and did not verify their assignment to
+% individual keys. Experiment~21 used a separate set of held-out fact
+% prompts to evaluate cache retention.
 
-
-LongCodeQA evaluates the first token logit speeds in full prompts, without the use of Key-Value caching. With 50 prompts, 18 have been evaluated giving a median ratio of $9.48\times$ on paired prefill speeds. 32 prompts remain to be evaluated.
-
-As no KV cache is utilized during evaluation in LongCodeQA, only first answer logit speeds are evaluated. 32 prompts were not evaluated. The median ratio of pairs across evaluated prompts is $9.48\times$.
+For synthetic RULER, the prompts matched but dense ran on a B200 with a
+CPU-offloaded BF16 cache and Bigger Bird ran on an H100. The multi-query
+scorer checked for answer strings and did not verify their assignment to
+individual keys. Experiment~21 used a separate set of held-out fact
+prompts to evaluate cache retention.
 
 
 \subsection{Earlier project screening experiments}
 
-% Table~\ref{tab:screening} records an early prototype screen: byte budget
-% 65{,}536, 30 examples, depth 0.5, R1 on an H100 3g.40GB MIG, no KV cache.
-% The scorer extracts the first number and checks its last digit. Bigger Bird
-% v3 is \emph{not} in this batch; it was developed afterward under a separate
-% Modal NIAH protocol (Tables~\ref{tab:v3-niah}--\ref{tab:v3-ablate}).
 
+% Original before Walter (m670):
+% Table~\ref{tab:screening} records an early R1 screen on an H100 40~GB
+% MIG partition with 30 prompts, a 65{,}536-byte text budget, needle depth
+% 0.5 and no KV cache. The scorer compared only the last digit of the
+% first generated number. The runs are useful development records,
+% but incomplete configuration and prompt provenance prevent a controlled
+% comparison of the prototypes. Experiments~10 and~17 had multiple runs
+% under these recorded conditions. The table shows the better archived
+% score for each.
+% Previous active wording before full Walter pass (m985):
+% The Table \ref{tab:screening} contains an early version of R1 screen on an H100 40
+% GB MIG Partition containing thirty (30) prompts, a sixty-five thousand five hundred
+% and thirty-six byte text budget, a needle depth of .5, and does not have a KV cache.
+% The scoring method was to compare only the last digit of the first generated number.
+% These were all run with the same parameters that were recorded in the experiments,
+% however they cannot be compared because of the incomplete configuration and lack of
+% information about the origin of the prompts. Runs \#10 and \#17 had multiple
+% versions of this experiment. The Table displays the best archived score for each
+% version.
 
-
-Table~\ref{tab:screening} shows one of our early screens: byte budget
-65{,}536, 30 samples, depth 0.5, R1 on H100 3g.40GB MIG, no KV cache.
-The scorer takes the first number from the string and looks at the final digit. Bigger Bird v3 \emph{is not} included here since it was developed later under a different Modal NIAH process
-(Tables~\ref{tab:v3-niah}--\ref{tab:v3-ablate}).
-
+Table \ref{tab:screening} is an early R1 screen run on an H100 3g.40GB MIG partition: 30 prompts, a 65{,}536-byte text budget, needle depth 0.5 and no KV cache. A run counted as correct when the last digit of the first generated number matched the target. We treat these as development records. Configurations are incomplete and the prompt and checkpoint provenance is not fully logged, so the rows are not a verified paired comparison. Experiments~10 and~17 were run more than once, and the table keeps the best archived score for each.
 
 
 \begin{table}[ht]
@@ -823,7 +1497,7 @@ The scorer takes the first number from the string and looks at the final digit. 
 \begin{table}[ht]
   \centering
   \small
-  \caption{Why Exp~19 underperformed relative to v3: matched tuning-set
+  \caption{Earlier Flash prototype and v3 tail ablation on matched tuning-set
   prompts at $\sim$127K (depth 0.5, $n{=}6$). Exact-tail ablation uses a 4K
   window; final v3 uses the 16K window.}
   \label{tab:v3-ablate}
@@ -841,111 +1515,161 @@ The scorer takes the first number from the string and looks at the final digit. 
   \end{tabular}
 \end{table}
 
-Table~\ref{tab:v3-niah} shows that the final v3 config recovers dense-level
-needle retrieval while nearly doubling prefill speed at $\sim$128K.
-Table~\ref{tab:v3-ablate} links Exp~19's weak screen to missing coverage:
-without a sufficient exact tail, the same development prompts fail even when
-prefill is fast. These synthetic results motivate the design; the primary
-real-benchmark claim remains Section~\ref{sec:r1-benchmark}.
+
+% Original before Walter (m757):
+% Bigger Bird found every needle at roughly 128K tokens. At depth 0.1, dense prefill
+% took $1.91\times$ as long. In the six-prompt tail ablation, retrieval rose from 2/6
+% to 6/6 when we changed the tail from zero to 256 at a fixed 4K window.
+% Experiment~19 used a different configuration.
+% Previous active wording before full Walter pass (m1079):
+% Bird located every needle at about 128K tokens. It also had dense prefill take just
+% as long on top of $1.91\times$ at a depth of 0.1. The results for tail ablation were
+% that retrieval went up to 6/6 instead of 2/6 when the tail was changed from zero to
+% 256 and the prompt window was kept constant at 4K. Experiment 19 utilized a
+% different configuration.
+
+Bigger Bird found every needle at about 128K tokens. At depth 0.1, dense prefill took $1.91\times$ as long as Bigger Bird. In the six-prompt tail ablation, retrieval went from 2/6 to 6/6 as we raised the exact tail from 0 to 256 with the window held at 4K. Experiment 19 used a different configuration.
+
 
 
 \section{Developmental Encoder Experiments}
 \label{sec:developmental}
 
-Before moving to decoder models, we explored sparse attention on
-encoder-scale models (BART and BigBird-RoBERTa) fine-tuned for IMDb
-sentiment classification. These experiments are smaller and less controlled
-than those in Section~\ref{sec:results}, but several design choices in Bigger
-Bird~v3 came directly from them, and we report them for that reason.
 
-Two limitations apply throughout this section. First, most IMDb reviews are a
-few hundred tokens long, so at 8K tokens and beyond the inputs consist largely
-of padding. These runs therefore measure cost and training stability at
-length, not the use of long-range evidence. Second, each configuration was
-run once, with training budgets that differed across runs, so F1 differences
-of a few points fall within the variation we observed between neighbouring
-lengths.
+% Original before Walter (m765):
+% Before moving to decoder models, we investigated sparse attention in
+% encoder experiments, including IMDb sentiment classification.
+% At large fixed lengths, a short review can be followed by thousands of
+% padding tokens. These experiments measure cost at the configured length;
+% they do not test retrieval across a long document. The archived runs
+% also use different training budgets and classification paths.
+% Previous active wording before full Walter pass (m1096):
+% The Encoder experiments explored sparse attention before we moved on to Decoder
+% models. We tested the encoder models using the IMDb Sentiment Classification task.
+% For reviews longer than a certain number of tokens (which is usually about
+% 1000-2000), it is possible for there to be thousands of padding tokens at the end of
+% a document. In these experiments, we measured cost as an experiment based on the
+% length you are configuring; we did not test how well the system would perform if it
+% was given a very long document to search. The archived versions of these experiments
+% used different budgets for training and slightly different classification paths.
 
-Section~\ref{sec:dev-outcomes} summarizes each prototype and what it showed.
-The following subsections report kernel and task-level efficiency, and
-Section~\ref{sec:bigbird-family-results} compares selection rules within the
-BigBird family.
+Before moving on to decoder models, we studied sparse attention in the encoder models. We ran experiments with the encoder models using the IMDb sentiment classification task. Most reviews are only a few hundred tokens long, so at large fixed lengths a short review can be followed by thousands of padding tokens. These experiments focused solely on cost based on the length you were setting up; they did not investigate how well a system could do when searching a very long document. There were slight variations in both the budgets that were allowed during the train process and the classification paths in the archived versions of these experiments.
+
+
+
+
+% Original before Walter (m772):
+% Section~\ref{sec:dev-outcomes} summarizes the prototypes. We report kernel and
+% classifier timings separately. Section~\ref{sec:bigbird-family-results} compares
+% selection rules within the BigBird family.
+% Previous active wording before full Walter pass (m1110):
+% Sections \ref{sec:dev-outcomes} provides summaries of all of the prototypes. Kernel
+% and Classifier times are reported separately. Sections
+% \ref{sec:bigbird-family-results} will compare Selection Rules within the Big Bird
+% Family.
+
+Section \ref{sec:dev-outcomes} goes through the prototypes one by one. We keep kernel and classifier timings apart. Section \ref{sec:bigbird-family-results} then looks at selection rules inside the BigBird family.
+
+
 
 \subsection{Per-architecture outcomes}
 \label{sec:dev-outcomes}
 
-Table~\ref{tab:dev-summary} lists every encoder-scale prototype. Most of the
-results fall into four groups, and each group informed a different part of
-the decoder design.
 
-\paragraph{Learned routers were fast but unstable.}
-Several prototypes added a small learned component to decide where each query
-should look: a low-rank key scorer (Experiment~1), a gate for global tokens
-(Experiment~3), a block router (Experiment~4), and combinations of these
-(Experiments~6 and~10). Their kernels were the fastest we measured, about
-17$\times$ dense attention at 16K tokens, but training often collapsed to
-majority-class prediction. Experiment~1 fell to F1 0.519 at 2K tokens and to
-zero at 32K, and Experiment~6 collapsed at every length tested. The decoder
-screens in Section~\ref{sec:results} showed a similar pattern, with untrained
-selection components failing retrieval. For this reason, Bigger Bird~v3 does
-not add a learned router; it selects distant keys using the attention scores
-of the pretrained model itself.
+% Original before Walter (m779):
+% Table~\ref{tab:dev-summary} shows the encoder prototypes and their recorded results.
+% Previous active wording before full Walter pass (m1121):
+% Table \ref{tab:dev-summary} illustrates the Encoder prototypes and the results that
+% were produced.
 
-\paragraph{Kernel speedups did not carry over end to end.}
-Layer-Adaptive Sparsity (Experiment~7) was the most stable sparse method,
-within 0.003 F1 of dense attention at 1K tokens, and its kernel ran
-17.5$\times$ faster than dense at 16K. However, inference at that length was
-only about 1.5$\times$ faster (169~ms versus 254~ms per sequence), and at 4K
-tokens a 97.7\% reduction in query--key comparisons produced a 12\% latency
-gain. The rest of the network, together with the cost of gathering selected
-keys, absorbed most of the saving. As a result, all speed results for v3 are
-reported as full-prompt prefill times on the complete model rather than as
-isolated kernel times.
+Table \ref{tab:dev-summary} illustrates the different encoder prototypes and their respective outputs.
 
-\paragraph{Shortening the sequence saved the most resources.}
-Token Dropping (Experiment~8) discards 30\% of tokens after three dense
-layers. At 32K tokens it ran 3.47$\times$ faster than dense attention with
-82.5\% less peak memory, at a cost of 0.048 F1, and it was the only method to
-complete a 65K-token run. Dynamic Context (Experiment~13) goes further and
-keeps a fixed budget of 4{,}096 tokens. It reached the highest IMDb score (F1
-0.942 at 1K) and retrieved every needle on RULER at 4K, but its F1 fell to
-0.03 or below once inputs exceeded that budget. This suggests that a fixed
-token budget is effective only while the relevant evidence remains within it,
-which is why Bigger Bird~v3 keeps every token in the KV cache and gives the
-final prompt queries exact attention.
 
-\paragraph{The first Bigger Bird preserved quality but was costly.}
-Unified Bigger Bird (Experiment~5) combined MMR local selection, learned
-globals, and teleports on BART. It matched dense quality at 768 tokens (F1
-0.926 versus 0.931), but it trained 12.8$\times$ more slowly, ran slower than
-dense in the 1K--2K kernel benchmark, and ran out of memory at 4K. Although
-the selection ideas preserved quality, the implementation was too costly to
-scale. The later Triton prototypes (Experiment~19 and v3) moved selection
-into a fused kernel that does not build the full attention matrix.
+
+\paragraph{Learned routers.}
+
+% Original before Walter (m782):
+% Low-rank Top-$k$ and GQA Sparse were among the fastest kernels at
+% 16K tokens. Several classification runs for the routing prototypes had
+% F1 of zero. The BART gates in Experiments~3 and~5 passed only hard
+% indices to attention, so their weights received no gradient through
+% that path. The decoder design instead uses attention scores from
+% the pretrained model.
+% Previous active wording before full Walter pass (m1133):
+% Low Rank Top-$k$ and GQA Sparse were some of the Fastest Kernels when testing with
+% 16K Tokens. Many of the classification runs for the Routing Prototypes resulted in
+% F1=0. The BART Gates in Experiments 3 \& 5 only allowed Hard Indices to pass
+% information to Attention, therefore, those prototypes did not receive Gradient
+% updates via that pathway. Instead, our Decoder Model will make use of Attention
+% Scores from Pretrained Models.
+
+Low-rank top-$k$ and GQA Sparse were among the fastest kernels at 16K tokens. Many of the classification runs for the routing prototypes had an F1 of 0. The BART gates in experiments 3 and 5 only allowed hard indices to pass information to attention. Therefore, the gate weights received no gradients through this pathway. Instead, we can use attention scores from pre-trained models in our decoder model.
+
+
+
+\paragraph{Kernel and model latency.}
+
+% Original before Walter (m790):
+% At 16K tokens, the isolated Layer-Adaptive kernel (Experiment~7) ran $17.5\times$
+% faster than dense attention. The corresponding classifier records give 169~ms and
+% 254~ms, a $1.50\times$ ratio. The classifier also runs projections and feed-forward
+% layers. We time the entire model for the v3 prefill results.
+% Previous active wording before full Walter pass (m1147):
+% At 16K tokens, the isolated Layer-Adaptive Kernel (experiment 7) was running
+% $17.5\times$ faster than Dense Attention. It also showed that the Classifier is
+% $1.50\times$ faster. This is based on the timing of the classifier and its
+% projection/feed forward layers. For all the experiments we have timed the full model
+% using the v3 Prefill Results.
+
+At 16K tokens the isolated Layer-Adaptive kernel (experiment 7) ran $17.5\times$ faster than dense attention, but the full classifier was only $1.50\times$ faster (169 ms versus 254 ms). Classifier latency also includes projections, feedforward layers and other model work. The R1 prefill results likewise time the full model forward pass.
+
+
+
+\paragraph{Token budgets.}
+% Previous active wording before full Walter pass (m1154):
+% Token Dropping reduced recorded classification latency and peak memory
+% at 32K and completed a 65{,}536-token run. Dynamic Context recorded
+% F1 of 0.942 at a 1K cap using 25{,}000 training reviews and dynamically
+% padded batches. The selected dense reference used 500 training reviews.
+
+Token Dropping reduced recorded classification latency and peak memory
+at 32K and completed a 65{,}536-token run. Dynamic Context recorded
+F1 of 0.942 at a 1K cap using 25{,}000 training reviews and dynamically
+padded batches. The selected dense reference used 500 training reviews.
+
+
+
+\paragraph{Unified Bigger Bird.}
+% Previous active wording before full Walter pass (m1160):
+% Unified Bigger Bird combined local MMR, globals and teleports on BART.
+% Its isolated kernel was slower than dense at 1K and 2K and ran out of
+% memory at 4K.
+
+Unified Bigger Bird put local MMR, globals and teleports together on BART. Its isolated kernel lost to dense at 1K and 2K. At 4K it took 26.502 ms, compared with 27.092 ms for dense.
+
+
 
 \begin{table}[ht]
   \centering
   \small
-  \caption{Encoder-scale prototypes on IMDb (single runs). Kernel speedups
-  are isolated attention time relative to dense. ``Collapse'' means
-  majority-class prediction (F1 = 0). Per-length results are in
-  Table~\ref{tab:app-imdb}.}
+  \caption{Historical encoder prototypes. Kernel ratios compare isolated forward passes. F1 and
+related metrics come from individual runs.}
   \label{tab:dev-summary}
   \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
     \toprule
     Experiment & Outcome \\
     \midrule
-    0 Dense & Best F1 0.931 (768 tokens); out of memory at 65K \\
+    0 Dense & F1 0.931 in the 768-token run; out of memory at 65{,}536 \\
     \midrule
     1 Low-rank top-$k$ & Kernel 17.4$\times$ at 16K; F1 0.519 at 2K, collapse at 32K \\
     3 Dynamic globals & Strong at 512 tokens; collapses at several longer lengths \\
     4 Block routing (PBS) & Kernel faster than dense from 1K; several collapses \\
-    6 Top-$k$ + block routing & Collapse at every length from 512 to 4K \\
+    6 Top-$k$ + block routing & F1 0 at 512--4096 in one sweep, with OOMs in other attempts \\
     10 GQA + top-$k$ & Kernel about 17$\times$ at 16K; mixed useful and collapsed runs \\
     \midrule
     7 Layer-adaptive & Within 0.003 F1 of dense at 1K; kernel 17.5$\times$ at 16K \\
-    8 Token dropping & 3.47$\times$ faster, 82.5\% less memory at 32K; only 65K run \\
-    13 Dynamic context & F1 0.942 at 1K; about 10$\times$ training time; fails retrieval past 4K \\
+    8 Token dropping & At 32{,}768: $3.47\times$ latency ratio, 82.5\% lower peak; completed a 65{,}536-token run \\
+    13 Dynamic context & F1 0.942 in the 25{,}000-review training run at a 1K cap \\
     14 Token drop + top-$k$ & Competitive on LRA Text to 4K; out of memory beyond \\
     \midrule
     2 Lightning hybrid & Kernel slower than dense; several collapses \\
@@ -953,110 +1677,106 @@ into a fused kernel that does not build the full attention matrix.
     11 NSA & One strong short run; implementation unfinished \\
     12 S2-HHST & Moderate short-context F1; implementation unfinished \\
     \midrule
-    5 Unified Bigger Bird & F1 0.926 versus 0.931 at 768; 12.8$\times$ training; out of memory at 4K \\
-    15 Proper Bigger Bird & No standalone run (see Section~\ref{sec:bigbird-family-results}) \\
+    5 Unified Bigger Bird & Slower isolated kernel at 1K--2K; 26.502 ms vs dense 27.092 ms at 4K \\
+    15 Proper Bigger Bird & No standalone IMDb run located (see Section~\ref{sec:bigbird-family-results}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\subsection{Highlighted models and early scaling plots}
-
-
-The developmental experiments provide two complementary views of efficiency: isolated attention-kernel execution time and task-level performance. We highlight the Dense Baseline (Experiment 0), Unified Bigger Bird (Experiment 5), Dynamic Context (Experiment 13), and Token Dropping (Experiment 8) in the task-level comparisons. These represent the reference implementation, the initial Bigger Bird architecture, and two alternative approaches to reducing attention cost.
-
-For kernel-level comparisons, Layer-Adaptive Sparsity (Experiment 7) replaces Dynamic Context, for which no isolated kernel measurements were recorded. Additional sparse attention methods are included in the numerical tables to provide a broader comparison of scaling behaviour.
-
-These experiments reveal several trade-offs. Layer-Adaptive Sparsity achieves substantial kernel-level acceleration, while Token Dropping provides stronger end-to-end memory and latency reductions at longer sequence lengths. Dynamic Context achieves high short-context classification accuracy but introduces a fixed token budget. In contrast, Unified Bigger Bird preserves classification quality while incurring substantial computational overhead.
-
-Because the experiments use single runs with differing training budgets, and longer IMDb inputs contain substantial padding, the results should be interpreted as exploratory evidence of computational behaviour rather than definitive comparisons of model quality.
-
-\subsection{Log-Log Attention Forward Time}
+\subsection{Isolated attention timing}
 \label{sec:loglog}
+
+
+% Original before Walter (m843):
+% Figure~\ref{fig:loglog} includes the methods timed in both kernel sweeps,
+% with a separate panel for each batch size. Tables~\ref{tab:loglog},
+% \ref{tab:short} and~\ref{tab:long} report those measurements and
+% the additional methods timed through 4{,}096 tokens.
+% Previous active wording before full Walter pass (m1207):
+% The figure \ref{fig:loglog} shows the methods which are measured as part of the two
+% kernel sweeps, with a different panel for each batch size. Tables \ref{tab:loglog},
+% \ref{tab:short} and \ref{tab:long} show these measurements, plus the additional
+% methods measured by 4{,}096 tokens.
+
+Figure \ref{fig:loglog} only plots methods that appear in both kernel sweeps, one panel per batch size. The numbers are in Tables \ref{tab:loglog}, \ref{tab:short} and \ref{tab:long}, and the last two also include methods we only timed up to 4,096 tokens.
+
+
 
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\linewidth]{sel_loglog}
-  \caption{Log--log attention-kernel time for four experiments: Dense
-  Baseline (0), Bigger Bird Unified (5), Layer-Adaptive Sparsity (7), and
-  Token Dropping (8). Layer-Adaptive, Token Dropping, and the dense baseline
-  extend to 32{,}768 tokens; the dense baseline OOMs at that length.
-  Dynamic Context (13) is absent because it was not included in the kernel
-  benchmark; it appears in the efficiency figures (Figure~\ref{fig:efficiency}).
-  Kernel times for all other experiments appear in Table~\ref{tab:app-kernel}.}
+  \caption{Isolated attention forward time. We timed batches of four through 4{,}096 tokens and
+batches of one from 8{,}192 tokens onward. Dense ran out of memory at 32{,}768
+tokens.}
   \label{fig:loglog}
 \end{figure}
 
 
-Figure~\ref{fig:loglog} illustrates attention-kernel execution time as a function of sequence length on logarithmic axes. Table~\ref{tab:loglog} provides additional measurements for the Dense Baseline, DeepSeek Top-k, Layer-Adaptive Sparsity, and GQA Sparse Attention. The figure and table include different subsets of the developmental architectures.
+% Original before Walter (m857):
+% With batch size four at 128 tokens, dense took 0.386~ms and the
+% three sparse variants shown in Figure~\ref{fig:loglog} took
+% 0.463--0.528~ms. At 4{,}096 tokens the same variants were
+% $3.91$--$4.64\times$ faster than dense. At 16{,}384 tokens in the
+% batch-one sweep they were $17.1$--$17.5\times$ faster. The drop in
+% absolute time at the sweep boundary coincides with a change from
+% four sequences per call to one.
+% Previous active wording before full Walter pass (m1230):
+% At 128 tokens with batch size four, Dense took .386 ms, while the three Sparse
+% Variants shown in Figure \ref{fig:loglog} took .463 -- .528 ms. At 4{,}096 tokens,
+% the same variants were $3.91$--$4.64\times$ faster than Dense. In the batch-one
+% sweep at 16{,}384 tokens, they were $17.1$--$17.5\times$ faster. The decrease in
+% time at the sweep boundary corresponds to an increase in calls per sequence from
+% four to one.
 
-At short sequence lengths, the overhead of sparse attention can outweigh the benefits of reducing query-key interactions. At 128 tokens, dense attention requires 0.386 ms, compared with 0.463--0.528 ms for the three sparse methods in Table~\ref{tab:loglog}. As sequence length increases, sparse attention becomes more advantageous. At 4096 tokens, the sparse methods achieve approximately 3.9--4.6 times lower kernel execution time than dense attention.
+At 128 tokens with a batch size of four, dense took 0.386 milliseconds, while the sparse variants shown in Figure \ref{fig:loglog} took 0.463--0.528 milliseconds. Using the same variants in the batch-four sweep at 4,096 tokens, they were $3.91$-$4.64\times$ faster than dense; in the batch-one sweep at 16,384 tokens, they were $17.1$-$17.5\times$ faster. The drop in absolute time at the sweep boundary coincides with the change in batch size from four to one.
 
-At 16,384 tokens, dense attention requires 95.415 ms, while the three sparse methods complete in approximately 5.5 ms, corresponding to speedups of 17.1--17.5 times. All three sparse methods also complete the 32,768-token kernel benchmark in approximately 10.5--10.7 ms, whereas the dense implementation encounters an out-of-memory failure.
-
-% numbers look a bit strange for figure 1/tabel 12, time decreases between 4k and 8k tokens; needs to be re-tested. Should be whatever for the manuscript. There is a note about this discontinuity but it more-so just states the way it was measured was inconsistent: "This inversion is inconsistent with monotonic quadratic growth and likely reflects a difference between the original and extended timing sweeps rather than a genuine speedup". I removed that part and the dagger in the table below as it does not provide anything. 
-
-% TLDR: Basically we have no good explanation for this and should be re-tested. 
 
 
 \begin{table}[ht]
   \centering
   \small
-  \caption{Attention-forward time (ms) across nearly the full tested range,
-  log-scaled sequence length. OOM denotes an out-of-memory failure.}
+  \caption{Isolated attention time in ms per batch. Batch size changes at 8{,}192 tokens. OOM
+means the run ran out of memory.}
   \label{tab:loglog}
-  \begin{tabular}{@{}rrrrr@{}}
+  \begin{tabular}{@{}rrrrrr@{}}
     \toprule
-    Seq.\ length & Dense (Exp 0) & DeepSeek Top-k (1) & Layer-Adaptive (7) & GQA Sparse (10) \\
+    Tokens & Batch & Dense (0) & Top-$k$ (1) & Layer-Adaptive (7) & GQA (10) \\
     \midrule
-    128    & 0.386 & 0.463 & 0.528 & 0.493 \\
-    256    & 0.632 & 0.487 & 0.487 & 0.503 \\
-    512    & 1.396 & 0.858 & 0.857 & 0.883 \\
-    1024   & 3.537 & 1.567 & 1.567 & 1.595 \\
-    2048   & 9.007 & 2.889 & 2.897 & 2.961 \\
-    4096   & 27.092 & 5.834 & 6.707 & 6.925 \\
-    %8192   & 26.263$^\dagger$ & 2.935 & 2.953 & 3.007 \\
-    8192   & 26.263 & 2.935 & 2.953 & 3.007 \\
-    16384  & 95.415 & 5.485 & 5.464 & 5.589 \\
-    32768  & OOM & 10.522 & 10.504 & 10.739 \\
+    128    & 4 & 0.386 & 0.463 & 0.528 & 0.493 \\
+    256    & 4 & 0.632 & 0.487 & 0.487 & 0.503 \\
+    512    & 4 & 1.396 & 0.858 & 0.857 & 0.883 \\
+    1024   & 4 & 3.537 & 1.567 & 1.567 & 1.595 \\
+    2048   & 4 & 9.007 & 2.889 & 2.897 & 2.961 \\
+    4096   & 4 & 27.092 & 5.834 & 6.707 & 6.925 \\
+
+    8192   & 1 & 26.263 & 2.935 & 2.953 & 3.007 \\
+    16384  & 1 & 95.415 & 5.485 & 5.464 & 5.589 \\
+    32768  & 1 & OOM & 10.522 & 10.504 & 10.739 \\
     \bottomrule
   \end{tabular}
 
-  %\vspace{4pt}
-  %\raggedright\footnotesize $^\dagger$Lower than the 4096-token value for the
-  %same method; see discussion of the extended-sweep discontinuity above.
-  % ^ ? 
 \end{table}
+% Previous active wording before full Walter pass (m1261):
+% The short-sweep tables illustrate why we report results by architecture and shape.
+% At 4{,}096 tokens PBS took 6.162~ms while Lightning Hybrid took
+% 34.411~ms. At the same length, Token Dropping's isolated attention took
+% 27.085~ms versus 27.092~ms for dense. The task-level Token Dropping
+% implementation also removes tokens from later layers, which the isolated
+% attention timing does not capture.
 
-\subsection{Linear Scale on Short and Long Sequences} 
+The short-sweep tables illustrate why we report results by architecture and shape.
+At 4{,}096 tokens PBS took 6.162~ms while Lightning Hybrid took
+34.411~ms. At the same length, Token Dropping's isolated attention took
+27.085~ms versus 27.092~ms for dense. The task-level Token Dropping
+implementation also removes tokens from later layers, which the isolated
+attention timing does not capture.
 
-\begin{figure}[ht]
-  \centering
-  \begin{subfigure}[b]{0.48\linewidth}
-    \includegraphics[width=\linewidth]{sel_linear_short}
-    \caption{Short sequences (128--512 tokens).}
-    \label{fig:linshort}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[b]{0.48\linewidth}
-    \includegraphics[width=\linewidth]{sel_linear_long}
-    \caption{Long sequences (1024--4096 tokens).}
-    \label{fig:linlong}
-  \end{subfigure}
-  \caption{Attention-kernel time on a linear scale for Dense Baseline (0),
-  Bigger Bird Unified (5), Layer-Adaptive Sparsity (7), and Token Dropping (8).
-  Dynamic Context (13) has no kernel benchmark and is omitted from these panels;
-  it appears in Figure~\ref{fig:efficiency}. Kernel times for all other
-  experiments appear in Table~\ref{tab:app-kernel}.}
-  \label{fig:linear}
-\end{figure}
-
-Figures~\ref{fig:linshort} and~\ref{fig:linlong} present kernel execution times on linear axes, separately highlighting short and long sequence lengths. Tables~\ref{tab:short} and~\ref{tab:long} provide the corresponding measurements for the broader set of developmental architectures.
 
 \begin{table}[ht]
   \centering
   \small
-  \caption{Attention-forward time (ms), short sequences (128--512 tokens),
-  linear scale.}
+  \caption{Isolated attention time for shorter inputs (128--512 tokens), in ms per batch of
+four.}
   \label{tab:short}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
@@ -1080,8 +1800,8 @@ Figures~\ref{fig:linshort} and~\ref{fig:linlong} present kernel execution times 
 \begin{table}[ht]
   \centering
   \small
-  \caption{Attention-forward time (ms), long sequences (1024--4096 tokens),
-  linear scale.}
+  \caption{Isolated attention time for longer inputs (1{,}024--4{,}096 tokens), in ms per batch
+of four. The Token Drop entry times a dense module without token removal.}
   \label{tab:long}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
@@ -1103,61 +1823,62 @@ Figures~\ref{fig:linshort} and~\ref{fig:linlong} present kernel execution times 
 \end{table}
 
 
-At short sequence lengths, sparse attention does not provide a universal performance advantage. At 128 tokens, DeepSeek Top-k and Layer-Adaptive Sparsity are slower than dense attention, whereas PBS Attention and Token Dropping are slightly faster. By 256 tokens, DeepSeek Top-k, Layer-Adaptive Sparsity, and GQA Sparse Attention outperform the dense baseline. Other architectures, including Lightning Hybrid and Unified Bigger Bird, retain substantial overhead.
+% Original before Walter (m945):
+% At 128 tokens, Top-$k$ and Layer-Adaptive Sparsity are slower than
+% dense attention, whereas PBS and Token Dropping are slightly faster.
+% Between 1{,}024 and 4{,}096 tokens, dense attention time increases from
+% 3.537 to 27.092~ms, a factor of $7.7\times$. Top-$k$ increases from
+% 1.567 to 5.834~ms, a factor of $3.7\times$. Lightning Hybrid stays
+% slower than dense throughout this range. Unified Bigger Bird is slower
+% at 1{,}024 and 2{,}048 tokens and runs out of memory at 4{,}096 tokens.
+% Previous active wording before full Walter pass (m1326):
+% At 128 tokens, Top-$k$ and Layer-Adaptive Sparsity are longer than dense attention,
+% while PBS and Token Dropping are slightly shorter. At both 1{,}024 and 4{,}096
+% tokens, dense attention increased by a factor of $7.7\times$. At both 1{,}024 and
+% 4{,}096 tokens, Top-$k$ increased by a factor of $3.7\times$. Throughout the entire
+% range (1{,}024 -- 4{,}096), Lightning Hybrid stayed longer than dense. Unified
+% Bigger Bird ran slower than all other models at 1{,}024 and 2{,}048 tokens.
+% Additionally it failed to run at 4{,}096 tokens due to running out of memory.
 
-The advantage of efficient sparse kernels becomes more pronounced at longer sequence lengths. Between 1024 and 4096 tokens, dense attention execution time increases from 3.537 ms to 27.092 ms, a factor of approximately 7.7. Over the same range, DeepSeek Top-k increases from 1.567 ms to 5.834 ms, a factor of approximately 3.7. This difference results in a growing relative advantage for the sparse implementation.
+At 128 tokens, Top-$k$ and Layer-Adaptive Sparsity were slower than dense attention, and PBS and Token Dropping were slightly faster. 
+Between 1,024 and 4,096 tokens, dense attention time increased by $7.7\times$, while Top-$k$ time increased by $3.7\times$.
+Lightning Hybrid was slower than dense throughout the entire token range (1024 -- 4096). 
+Unified Bigger Bird was slower than dense at 1,024 and 2,048 tokens; at 4,096 tokens it recorded 26.502 ms, slightly below dense.
 
-Nevertheless, not all sparse architectures achieve improved kernel performance. Lightning Hybrid remains slower than dense attention throughout the 1024--4096-token range. Unified Bigger Bird is also slower at 1024 and 2048 tokens, reaching only a marginal advantage at 4096 tokens (26.502 ms versus 27.092 ms).
 
-Token Dropping similarly approaches dense kernel execution time at 4096 tokens
-(27.085 ms versus 27.092 ms). Its isolated attention measurements therefore understate the benefits observed at the full-model level, where dropping tokens reduces subsequent-layer computation and memory requirements.
 
-Together, these results demonstrate that reducing attention operations does not automatically translate into proportional execution-time improvements. Routing overhead, memory access patterns, and the fraction of computation affected by sparsification all influence realized performance.
-
-\subsection{Efficiency Metrics: F1, Latency, Memory, and Training Time} % @thomas In general, the tables and graphs here are a bit strange because they include and exclude various experiments seemingly at random
+\subsection{Efficiency Metrics: F1, Latency, Memory, and Training Time}
 \label{sec:efficiency}
+
+
+% Original before Walter (m956):
+% Figure~\ref{fig:efficiency} and Tables~\ref{tab:eff-baseline}--\ref{tab:eff-dynamiccontext}
+% use the same rows. We include the dense reference, two key-routing
+% variants with long-context measurements and two token-pruning variants.
+% Unified Bigger Bird is covered in the prototype summary and the appendix.
+% Missing metrics and out-of-memory attempts are marked in the tables.
+% Previous active wording before full Walter pass (m1344):
+% The same rows are used in Figure \ref{fig:efficiency} and Tables
+% \ref{tab:eff-baseline}- \ref{tab:eff-dynamiccontext}. In this case, we will provide
+% the complete dense reference evaluation. Two of the examples of the routing variants
+% that were discussed earlier with longer context measurements are shown.
+% Additionally, we will show two of the examples of the Token Prune Variants. We have
+% summarized Unified Bigger Bird in the Prototype Summary and in the Appendix. Metrics
+% missing from previous attempts due to OOM errors are indicated by a notation in the
+% tables.
+
+Figure \ref{fig:efficiency} uses the same rows as Tables \ref{tab:eff-baseline} through \ref{tab:eff-dynamiccontext}: the dense reference, two routing variants and two token-pruning variants. The Prototype Summary and Appendix include additional historical runs.
+
+
 
 \begin{figure}[ht]
   \centering
-  \begin{subfigure}[b]{0.49\linewidth}
-    \includegraphics[width=\linewidth]{sel_f1}
-    \caption{IMDb F1 vs sequence length.}
-    \label{fig:f1seq}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[b]{0.49\linewidth}
-    \includegraphics[width=\linewidth]{sel_latency}
-    \caption{Inference latency vs sequence length.}
-    \label{fig:latseq}
-  \end{subfigure}
-
-  \medskip
-  \begin{subfigure}[b]{0.49\linewidth}
-    \includegraphics[width=\linewidth]{sel_memory}
-    \caption{Peak device memory vs sequence length.}
-    \label{fig:memseq}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[b]{0.49\linewidth}
-    \includegraphics[width=\linewidth]{sel_traintime}
-    \caption{Training time vs sequence length.}
-    \label{fig:trainseq}
-  \end{subfigure}
-
-  \caption{IMDb task-level efficiency for the four highlighted experiments:
-  Dense Baseline (0), Bigger Bird Unified (5), and the two top-performing
-  alternatives by overall score: Dynamic Context (13) and Token Dropping (8).
-  Overall score is the mean of six normalized axes --- F1, accuracy, inference
-  speed, memory efficiency, training efficiency, and sparsity --- averaged
-  across all recorded sequence lengths. Full results for all remaining
-  experiments appear in Table~\ref{tab:app-imdb}.}
+  \includegraphics[width=\linewidth]{imdb_efficiency}
+  \caption{IMDb runs from Tables~\ref{tab:eff-baseline}--\ref{tab:eff-dynamiccontext}. Each
+point is one run at the stated token cap. Gaps mark unavailable measurements or
+OOMs.}
   \label{fig:efficiency}
 \end{figure}
-
-Figure~\ref{fig:efficiency} compares the IMDb task-level F1 scores, latency, memory, and training time for the dense baseline, Bigger Bird, and two of the best performing sparse attention models. Tables~\ref{tab:eff-baseline}--\ref{tab:eff-dynamiccontext} include the DeepSeek Top-k model because a broad range of tests were performed for it; all
-other results appear in Table~\ref{tab:app-imdb}. An em-dash denotes a missing
-metric, and OOM denotes an out-of-memory failure.
-
 \begin{table}[ht]
   \centering
   \small
@@ -1165,7 +1886,7 @@ metric, and OOM denotes an out-of-memory failure.
   \label{tab:eff-baseline}
   \begin{tabular}{@{}rrrrr@{}}
     \toprule
-    Seq.\ length & F1 & Train time (s) & Peak memory (MB) & Latency (ms) \\
+    Token cap & F1 & Train time (s) & Peak memory (MiB) & Latency (ms) \\
     \midrule
     256    & 0.878 & 157.3   & ---      & ---   \\
     512    & 0.871 & 56.3    & 2707.4   & 13.68 \\
@@ -1188,7 +1909,7 @@ metric, and OOM denotes an out-of-memory failure.
   \label{tab:eff-deepseek}
   \begin{tabular}{@{}rrrrr@{}}
     \toprule
-    Seq.\ length & F1 & Train time (s) & Peak memory (MB) & Latency (ms) \\
+    Token cap & F1 & Train time (s) & Peak memory (MiB) & Latency (ms) \\
     \midrule
     256    & 0.917 & 187.2  & ---      & ---   \\
     512    & 0.860 & 60.8   & 2701.4   & 16.07 \\
@@ -1212,7 +1933,7 @@ metric, and OOM denotes an out-of-memory failure.
   \label{tab:eff-layeradaptive}
   \begin{tabular}{@{}rrrrr@{}}
     \toprule
-    Seq.\ length & F1 & Train time (s) & Peak memory (MB) & Latency (ms) \\
+    Token cap & F1 & Train time (s) & Peak memory (MiB) & Latency (ms) \\
     \midrule
     512    & 0.800 & 118.1  & 2696.0   & 19.58 \\
     1024   & 0.891 & 84.5   & 2724.5   & 15.95 \\
@@ -1220,7 +1941,7 @@ metric, and OOM denotes an out-of-memory failure.
     4096   & 0.864 & 124.6  & 2817.0   & 21.88 \\
     8192   & 0.826 & 298.1  & 3406.6   & 54.63 \\
     16384  & 0.842 & 911.5  & 6792.8   & 169.32 \\
-    32768  & 0.778 & 3178.2 & 20{,}575.9 & 582.94 \\
+    32768  & 0.778 & 3178.2 & 20{,}575.8 & 582.94 \\
     65536  & OOM   & OOM    & OOM      & OOM   \\
     \bottomrule
   \end{tabular}
@@ -1233,7 +1954,7 @@ metric, and OOM denotes an out-of-memory failure.
   \label{tab:eff-tokendrop}
   \begin{tabular}{@{}rrrrr@{}}
     \toprule
-    Seq.\ length & F1 & Train time (s) & Peak memory (MB) & Latency (ms) \\
+    Token cap & F1 & Train time (s) & Peak memory (MiB) & Latency (ms) \\
     \midrule
     1024   & 0.286 & 37.5   & 1833.6   & 5.41 \\
     2048   & 0.776 & 41.3   & 1857.3   & 5.21 \\
@@ -1246,8 +1967,7 @@ metric, and OOM denotes an out-of-memory failure.
   \end{tabular}
 \end{table}
 
-\FloatBarrier
-\begin{table}[H]
+\begin{table}[!htbp]
   \centering
   \small
   \caption{Dynamic Context (Experiment 13): IMDb efficiency by sequence
@@ -1255,39 +1975,64 @@ metric, and OOM denotes an out-of-memory failure.
   \label{tab:eff-dynamiccontext}
   \begin{tabular}{@{}rrrrr@{}}
     \toprule
-    Seq.\ length & F1 & Train time (s) & Peak memory (MB) & Latency (ms) \\
+    Token cap & F1 & Train time (s) & Peak memory (MiB) & Latency (ms) \\
     \midrule
     256    & 0.000 & 26.9  & 1826.8 & 5.31 \\
     512    & 0.909 & 65.5  & 1862.3 & 5.20 \\
     768    & 0.919 & 107.4 & 2311.6 & 5.30 \\
-    1024   & 0.942 & 566.4 & 3457.7 & 5.35 \\
+    1024   & 0.942 & 566.4 & 3457.6 & 5.35 \\
     4096   & 0.788 & 74.9  & 1898.6 & 9.85 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-Several patterns emerge across Tables~\ref{tab:eff-baseline}--\ref{tab:eff-dynamiccontext}.
-Inference latency separates the methods most clearly: Dynamic Context holds latency in the 5.2--9.9~ms range up to a context length of up to 4096, roughly 2.5--2.6$\times$ lower than dense attention at the same length, because its fixed post-drop token budget bounds the amount of computation regardless of input length. Token Dropping shows the same qualitative pattern for inference latency at longer
-lengths. In addition, starting at around 8192 tokens, the peak memory usage for Token Dropping grows substantially more slowly than that of dense attention (Fig.~\ref{fig:efficiency}). 
 
-DeepSeek Top-k and Layer-Adaptive Sparsity track dense attention's memory footprint closely at short-to-medium lengths (within a few percent at 512--2048 tokens) because their savings are concentrated in query-key comparison count rather than in the number of activations % TODO@thomas activation functions?
-stored, and their latency advantage over dense attention only becomes large
-at 8192 tokens and beyond (53.9--54.6~ms versus 75.7~ms).
-% @thomas Better to make a graph for Tables 15-19
+% Original before Walter (m1077):
+% At 32{,}768 tokens, Token Dropping reduced measured classification
+% latency from 924.88 to 266.92~ms and peak allocation from
+% 20{,}577.4 to 3{,}603.6~MiB. Sparse key selection alone produced smaller
+% memory differences in these runs. At 512--2{,}048 tokens, Layer-Adaptive
+% allocation ranged from 2{,}696.0 to 2{,}781.5~MiB, compared with
+% 2{,}707.4 to 3{,}061.0~MiB for dense. The logs record total peak
+% allocation. They cannot attribute those differences to saved
+% intermediate tensors, weights or kernel workspaces.
+% Previous active wording before full Walter pass (m1478):
+% Token dropping decreased measured classification latency by 71\% and peak memory
+% usage by 82.8\% at 32{,}768 tokens. (Latency went from 924.88 to 266.92 ms; Peak
+% Memory went from 20{,}577.4 to 3{,}603.6 MiB) Sparse Key Selection created less
+% memory difference at 32{,}768 tokens than token dropping did. (Layer Adaptive:
+% 2{,}696.0 to 2{,}781.5 MiB vs Dense: 2{,}707.4 to 3{,}061.0 MiB). The logs report
+% total peak memory allocations as they are recorded. Those logs do not account for
+% differences in Saved Intermediate Tensors, Weights, Kernel Workspaces, etc.
 
-Quality (F1) is comparatively more volatile than efficiency: two of the five methods (DeepSeek Top-k and Token
-Dropping) each have at least one sequence length where F1 drops sharply below neighboring lengths (DeepSeek Top-k: 0.519 at 2048 tokens versus 0.820 at 1024 and 0.821 at 4096; Token Dropping: 0.286 at 1024 tokens versus 0.776 at 2048).
-These dips do not follow a consistent trend with sequence length and are most plausibly attributed to training-run variance (sample count, epoch count, and random seed all differ across individual runs) rather than to a
-property of the mechanism itself; they argue for the matched, multi-seed re-run recommended in Section~\ref{sec:limitations}.
+At 32,768 tokens, token dropping cut measured classification latency by 71\% (924.88 to 266.92 ms) and peak memory by 82.5\% (20,577.4 to 3,603.6 MiB). Sparse key selection on its own saved less memory in these runs: at 2,048 tokens Layer-Adaptive peaked at 2,781.5 MiB, against 3,061.0 MiB for dense. The logs record total peak allocation, not what each tensor contributed.
 
-Table~\ref{tab:quality-1024} isolates the 1024-token comparison directly, and
-Table~\ref{tab:tradeoffs} restates the same data as relative speedups and
-memory reductions against the dense baseline at representative lengths.
 
-\begin{table}[H]
+
+
+% Original before Walter (m1086):
+% The 1{,}024-token Dynamic Context timing of 5.35~ms and dense timing
+% of 13.18~ms come from different runs. The ratio $2.46\times$ describes
+% those records, including differences in model path and data. Its F1
+% of 0.942 against 0.894 for dense likewise cannot be attributed to the
+% attention pattern alone.
+% Previous active wording before full Walter pass (m1493):
+% The time it took dynamic context to execute was a function of the number of layers.
+% For example, on 1{,}024 tokens and 24 layers the execution time was 5.35ms whereas
+% on dense (1{,}024 tokens \& 12 layers), the time was 13.18ms. The Ratio $2.46\times$
+% is the same when comparing these two results. This includes the differences in model
+% paths and data. Likewise, its F1 score (0.942) was higher than that of dense (F1 =
+% 0.894) which again can't be explained solely by attention patterns.
+
+At 1,024 tokens, Dynamic Context took 5.35 milliseconds while dense took 13.18 milliseconds, a $2.46\times$ ratio. These records differ in model path, training data and padding. Likewise, its F1 Score (0.942) was higher than dense (0.894), which cannot be attributed to attention patterns alone.
+
+
+
+\begin{table}[!htbp]
   \centering
   \small
-  \caption{IMDb quality at sequence length 1024.}
+  \caption{IMDb classification scores at a 1{,}024-token cap. Training and padding varied
+across runs.}
   \label{tab:quality-1024}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
@@ -1303,12 +2048,12 @@ memory reductions against the dense baseline at representative lengths.
   \end{tabular}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[!htbp]
   \centering
   \small
   \caption{Representative quality--efficiency trade-offs relative to the dense
-  baseline. Speedups above one are favorable; negative memory reduction denotes
-  an increase.}
+  reference. Ratios describe the recorded runs and include differences
+  in model paths and training. Negative memory reduction denotes an increase.}
   \label{tab:tradeoffs}
   \begin{tabular}{@{}rrrcrr@{}}
     \toprule
@@ -1322,32 +2067,106 @@ memory reductions against the dense baseline at representative lengths.
     \bottomrule
   \end{tabular}
 \end{table}
-% @thomas Would be nice if we had a table or graph for "comparisons"
-Reported query-key comparison counts do not solely predict measured latency. At 1,024 tokens, Dynamic Context reports about 1.85 billion comparisons, compared to 151 million for dense attention, yet its measured latency is lower. At 4,096 tokens, Layer-Adaptive Sparsity reports a reduction in query-key comparisons by 97.7\%, but improves end-to-end latency by only 12\%. This shows that runtime also depends on other factors such as kernel overhead, when tokens are dropped, and what the timing includes. The query-key comparison count metric should be defined alongside these results.
+
+% Original before Walter (m1131):
+% The legacy runner's `softmax comparisons' field estimates the number of
+% query--key score entries from sequence length, layer and head counts, and
+% configured key budgets. It does not count executed operations, router work
+% or memory traffic. The archived Dynamic Context value of 1.85 billion at
+% a 1{,}024-token cap is inflated because the old estimator treated the
+% 4{,}096-token post-drop cap as a fixed length. We exclude that number
+% from the comparison below.
+% Previous active wording before full Walter pass (m1548):
+% Legacy runner's "Softmax Comparisons" field estimates how many Query-Key Score
+% Entries are generated based on Sequence Length, Number of Layers, Number of Heads,
+% and Key Budget Configured. It doesn't account for actual Execution Operations,
+% Router Work, Memory Traffic. Legacy Estimator overestimated the Dynamic Context
+% Archive Value of 1.85 Billion when the 1{,}024 token cap dropped to a new 4{,}096
+% token post-drop cap. We removed this value from the next comparison.
+
+The Legacy runner's ``Softmax Comparisons'' field is an estimate of how many query-key score entries are produced, based on sequence length, number of layers, number of heads, and the configured key budget. This estimate does not count actual softmax operations, router work or memory traffic. The archived Dynamic Context estimate of 1.85 billion used a 4,096-token post-drop cap larger than the 1,024-token input cap; we excluded that inconsistent estimate from the comparison.
+
+
+
+\begin{table}[ht]
+  \centering
+  \small
+  \caption{Historical score-entry estimates and measured IMDb inference
+  latency at the 4{,}096-token cap. The estimates use the archive's
+  counting method.}
+  \label{tab:score-estimates}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Method & Estimated score entries & Latency (ms) \\
+    \midrule
+    Dense baseline & 2{,}415{,}919{,}104 & 24.47 \\
+    Layer-Adaptive & 56{,}623{,}104 & 21.88 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+
+% Original before Walter (m1156):
+% At 4{,}096 tokens, Layer Adaptive reports approximately 97.7\% fewer estimated score
+% entries than does dense. Latency decreased by approximately 10.6\% (a $1.12\times$
+% ratio) compared to dense.
+% Previous active wording before full Walter pass (m1577):
+% We observed an estimate of score entries of about 97.7 percent less at 4{,}096
+% tokens of Layer Adaptive versus Dense. At 4{,}096 tokens we also saw a decrease in
+% latency of about 10.6\% (a $1.12\times$ ratio) versus Dense.
+
+At 4,096 tokens, Layer-Adaptive had around 97.7\% fewer estimated score entries than dense. We have also observed a decrease in latency of approximately 10.6\% (a $1.12\times$ ratio) when comparing Layer-Adaptive to dense at 4,096 tokens.
+
+
 
 \FloatBarrier
 \subsection{BigBird-family developmental comparison}
 \label{sec:bigbird-family-results}
 
-The main bet behind Bigger Bird is that long-range links should be chosen
-from the content instead of being fixed in advance. This study was our first direct test
-of that bet. Starting from the original BigBird \citep{zaheer2020bigbird}, which
-mixes local, global, and random links, we built BART-based variants that added
-MMR local selection and facility-location globals, then compared random
-links against targeted teleports (Section~\ref{exp:bigbird-family}).
-Figure~\ref{fig:bigbirdfamily} shows the results at 768 and 8{,}000 tokens.
+
+% Original before Walter (m1164):
+% The main bet behind Bigger Bird is that long-range links should be chosen
+% from the content instead of being fixed in advance. This study was our first direct test
+% of that bet. Starting from the original BigBird \citep{zaheer2020bigbird}, which
+% mixes local, global, and random links, we built BART-based variants that added
+% MMR local selection and facility-location globals, then compared random
+% links against targeted teleports (Section~\ref{exp:bigbird-family}).
+% Figure~\ref{fig:bigbirdfamily} shows the results at 768 and 8{,}000 tokens.
+% Previous active wording before full Walter pass (m1594):
+% Our primary wager with Bigger Bird was that links across longer distances would be
+% preferable to link lengths determined prior to the start of the run. This paper is
+% our first direct testing of that wager. Using the original BigBird
+% \citep{zaheer2020bigbird} model (that uses local, global and random links), we
+% created BART-based models using MMR Local Selection and Facility-Location Globals
+% and compared random links to targeted Teleportation (See Section
+% \ref{exp:bigbird-family}). Figure \ref{fig:bigbirdfamily} displays the results of
+% both experiments at 768 and 8{,}000 tokens.
+
+Bigger Bird's primary bet was that it would be better to select distant links by content than to fix those links before seeing the input. This study was our first direct test of that bet. Starting from the original BigBird \citep{zaheer2020bigbird} model (which uses local, global, and random links), we developed BART-based models with MMR local selection and facility-location globals; we then tested random links against targeted teleports (see section \ref{exp:bigbird-family}). The results from both experiments are displayed in Figure \ref{fig:bigbirdfamily} for both 768 and 8,000 tokens.
+
+
 
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\linewidth]{fig_bigbird_family}
-  \caption{BigBird-family IMDb F1 at 768 tokens (left) and 8{,}000 tokens
-  (right).}
+  \caption{F1 for IMDb using BigBird family models at token limits of 768 (left) and 8{,}000
+(right). The vertical axis displays the range around previously archived values.}
   \label{fig:bigbirdfamily}
 \end{figure}
 
-At 768 tokens the variants were indistinguishable. Every one stayed within
-0.005 F1 of dense attention (Table~\ref{tab:bigbird-family}), so adding
-global selection or MMR neither helped nor hurt at this length.
+
+% Original before Walter (m1180):
+% At 768 tokens, the archived F1 scores span 0.926--0.931. The runs used
+% different model and training settings, and this narrow range does not
+% resolve a quality difference.
+% Previous active wording before full Walter pass (m1616):
+% The range of Archived F1 Scores at 768 tokens is 0.926-0.931. These were obtained
+% from runs that had utilized different models and different training conditions;
+% therefore these results do not indicate a quality difference.
+
+At 768 tokens, the archived F1 scores range from 0.926 to 0.931. The runs used various models and training conditions so we are unable to determine if there was a real difference in quality between them.
+
+
 
 \begin{table}[ht]
   \centering
@@ -1368,13 +2187,19 @@ global selection or MMR neither helped nor hurt at this length.
   \end{tabular}
 \end{table}
 
-At 8{,}000 tokens the variants separated (Table~\ref{tab:bigbird-8000}).
-Adding teleports to MMR and globals raised F1 to 0.940, the best in the
-family, against 0.925 for the unmodified BigBird. Adding random links instead gave
-0.928, slightly below the same configuration without them (0.938). These results are
-from single runs, so the gaps are suggestive rather than established, but their
-direction matters for this paper as they suggest that links chosen by content
-help, and links chosen at random do not.
+
+% Original before Walter (m1203):
+% At 8{,}000 tokens, the teleport variant recorded 0.940 F1, compared with
+% 0.938 for MMR plus globals and 0.928 with random links added. The records
+% motivated further tests of content-based selection.
+% Previous active wording before full Walter pass (m1644):
+% The Teleport Variant achieved an F1 Score of 0.94 (at 8000 tokens) compared with
+% 0.938 by MMR + Globals and 0.928 by Random Links Added. These Results led to
+% additional testing on Content Based Selection.
+
+At 8,000 tokens the teleport variant produced an F1 of 0.940, while MMR + globals produced 0.938 and the version with random links added produced 0.928. This led to more work on content-based selection.
+
+
 
 \begin{table}[ht]
   \centering
@@ -1394,49 +2219,103 @@ help, and links chosen at random do not.
   \end{tabular}
 \end{table}
 
-However, these quality gains came at a substantial training cost. Every
-variant trained far more slowly than dense attention: 12--14.7$\times$ at 768
-tokens, and at 8{,}000 tokens the teleport variant took 4{,}349~s against
-441~s for the closest dense run (8{,}192 tokens,
-Table~\ref{tab:eff-baseline}). Teleports did cut training time by 4.9$\times$ relative to stock BigBird,
-but not enough to close that gap. These results motivated the design of
-Bigger Bird~v3, which keeps content-based selection of distant positions but
-removes the training cost by applying it at inference time, through a Triton
-kernel, to a pretrained decoder.
+% Previous active wording before full Walter pass (m1666):
+% The teleport run took 4{,}348.7~s, compared with 21{,}504.5~s for the
+% archived stock BigBird run. These are elapsed times for the recorded
+% training runs. A matched training speedup cannot be inferred from them,
+% and the dense experiment used a different sequence length.
+
+The teleport run took 4{,}348.7~s, compared with 21{,}504.5~s for the
+archived stock BigBird run. These are elapsed times for the recorded
+training runs. A matched training speedup cannot be inferred from them,
+and the dense experiment used a different sequence length.
+
+
 
 \FloatBarrier
 \section{Discussion}
 
 \subsection{Empirical Synthesis and Design Trajectory}
 
-Our results suggest that Bigger Bird v3 offers a promising trade-off between long-context inference and answer quality. The matched R1 evaluation showed that sparse prefill maintained accuracy close to dense attention while achieving mean speedups of 1.09-1.27x on longer benchmarks. However, sparse attention was slower at shorter context lengths, indicating that routing overhead can outweigh computational savings until sequences become sufficiently long. The significantly larger speedup of 10.23x observed in the near 1M token pilot further suggests that the approach may become more advantageous at extreme context lengths, although this result remain preliminary. 
+% Previous active wording before full Walter pass (m1676):
+% The 128K LongCodeQA bucket illustrates why we report two speed ratios.
+% The ratio of mean prefill times was $1.09\times$, while the median
+% per-prompt ratio was $0.99\times$. Code.Debug and LongBench~v2 showed
+% larger gains in both measures. The short decode probe changed little.
+% Both primary arms used dense attention over their full caches during
+% decode.
+% DeepSeek Top-k, Layer-Adaptive, and GQA Sparse showed strong
+% isolated kernel scaling; Token Dropping and Dynamic Context offered distinct quality--efficiency profiles. Subsequent R1 experiments showed that untrained routing mechanisms and insufficient attention budgets can compromise long-range information retrieval. Hence, these findings motivated Bigger Bird v3's combination of attention sinks, local windows, content-based routing, and an exact attention tail. Overall, the results suggest that effective sparse attention requires balancing computational savings against the preservation of task-relevant information, rather than maximizing sparsity alone.
 
-The developmental IMDb / kernel experiments highlight a common distinction between theoretical sparsity, kernel efficiency, and end-to-end performance. Several early architectures achieved substantial kernel speedups but suffered from unstable task quality or limited overall latency improvements. 
+The 128K LongCodeQA bucket shows why we report two speed ratios. Mean prefill time favoured Bigger Bird by $1.09\times$, but the median per-prompt ratio was $0.99\times$. Code.Debug and LongBench~v2 gained more on both measures. The short decode probe barely moved, which is expected since both primary arms decode with dense attention over the full cache.
 
-DeepSeek Top-k, Layer-Adaptive, and GQA Sparse showed strong
-isolated kernel scaling; Token Dropping and Dynamic Context offered distinct quality--efficiency profiles. Subsequent R1 experiments showed that untrained routing mechanisms and insufficient attention budgets can compromise long-range information retrieval. Hence, these findings motivated Bigger Bird v3's combination of attention sinks, local windows, content-based routing, and an exact attention tail. Overall, the results suggest that effective sparse attention requires balancing computational savings against the preservation of task-relevant information, rather than maximizing sparsity alone. 
+Looking back over the whole search, DeepSeek Top-k, Layer-Adaptive and GQA Sparse scaled well as isolated kernels, and Token Dropping and Dynamic Context each traded quality for speed in their own way. The later R1 screens showed that untrained routing, or too small an attention budget, loses long-range retrieval. Bigger Bird v3 keeps sinks, a local window, content-based routing and an exact tail for that reason. What we take from this is that sparse attention has to keep the information the task needs; pushing sparsity as high as possible is not the goal.
 
-\subsection{Complexity and Break-Even Analysis}
 
-For a prompt of length $n$, standard causal self-attention evaluates $\frac{n(n+1)}{2} = \mathcal{O}(n^2)$ query--key inner products per head in each layer~\cite{vaswani2017attention}. Bigger Bird~v3 parameterizes the sparse prefill mask with five fixed constants: $S = 64$ attention sinks, a local causal window of width $W = 16{,}384$, up to $R = 512$ content-routed distant positions per head, a late-prompt routing query set of size $Q_r = 64$, and an exact dense tail of length $T = 256$.
 
-Whenever $n > S + W + T$, the total number of per-head query--key inner
-products in a single prefill layer is bounded by four terms:
-\begin{align}
-C_{\mathrm{BBv3}}(n) &\le
-  \underbrace{\frac{(S+W)(S+W+1)}{2}}_{\text{prefix dense corner}}
-  + \underbrace{(n - T - S - W)(S + W + R)}_{\text{sparse prefill body}} \nonumber \\
-  &\quad + \underbrace{Tn - \frac{T(T-1)}{2}}_{\text{exact tail}}
-  + \underbrace{Q_r n - \frac{Q_r(Q_r-1)}{2}}_{\text{routing pass}}.
-\label{eq:bb-comparisons}
-\end{align}
-The first term accounts for queries $i \le S + W$, whose sinks and sliding window already cover their full causal prefix. The second term bounds the sparse body ($S + W < i \le n - T$), where each query attends to at most $S + W + R = 16{,}960$ keys. The third term reflects exact causal attention for the final $T = 256$ prompt queries, and the fourth bounds the cost of scoring all prefix keys against the final $Q_r = 64$ queries to select the routed indices (an overhead of less than $0.4\%$ of the sparse body). Asymptotically, the total comparison count scales linearly as $\mathcal{O}\bigl(n(S + W + R + T + Q_r)\bigr) = \mathcal{O}(n)$ per layer. Collapsing and combining terms, the exact cost bound for $n > 16{,}704$ is $$C_{\mathrm{BBv3}}(n) \le 17{,}280\,n - 1.481 \times 10^8.$$
+\subsection{Attention work and approximation}
 
-Comparing $\frac{n(n+1)}{2}$ against $C_{\mathrm{BBv3}}(n)$ yields a theoretical attention-comparison break-even point at $n \approx 18{,}850$ tokens. Because attention represents only a fraction of full-model prefill time and dense SDPA benefits from highly optimized FlashAttention Tensor Core scheduling on GPUs \cite{dao2022flashattention}, the empirical crossover shown in Tables~\ref{tab:r1-benchmark} and \ref{tab:1m-evals} comes much later at around ${\sim}100{,}000$ context size, where the theoretical attention comparison ratio is ${\sim}3\times$. This is when the reduction in FLOP count overcomes the kernel overhead and non-attention fixed costs, resulting in the $1.09\times$--$1.27\times$ end-to-end prefill speedups. At longer and longer context, quadratic dense attention dominates prefill compute and the theoretical comparison ratio continues to upper-bound the empirical prefill speedup.
+% Original before Walter (m1245):
+% \label{sec:attention-work}
+% Dense causal attention has $n(n+1)/2$ visible query--key pairs per head in
+% each layer. Let $S$, $W$ and $R$ be the sink, local and routed budgets,
+% $Q_r$ the number of routing queries and $T$ the exact tail length.
+% The implementation computes sparse attention for the whole prompt and
+% then recomputes the tail. Its scoring pattern therefore accounts for up to
+% Previous active wording before full Walter pass (m1694):
+% \label{sec:attention-work} Dense Causal Attention has $n(n+1)/2$ Visible Query-Key
+% Pairs per Head in Each Layer. Let $S$, $W$ and $R$ be the Sink, Local and Routed
+% Budgets respectively. Additionally let $Q_r$ be the Number of Routing Queries and
+% $T$ be the Exact Tail Length. Therefore the Sparse Attention Computation of the
+% Implementation computes the entire prompt as well as Recompute the Tail. Hence its
+% Scoring Pattern will account for up to
 
-\subsection{Approximation Error and Expressivity Bounds}
+\label{sec:attention-work}
+Dense causal attention contains $n(n+1)/2$ visible query-key pairs per head in each layer. The sink, local and routed budgets are denoted by $S$, $W$ and $R$ respectively. Also, the number of routing queries is denoted by $Q_r$ and the exact tail length is denoted by $T$. The implementation computes sparse attention for the entire prompt and then recomputes the tail. Thus the scoring pattern will take into account up to the following number of logical score entries per head per layer:
 
-Because Bigger Bird~v3 is applied training-free to pretrained dense checkpoints, its primary theoretical objective is approximating dense causal attention rather than learning new multi-hop routing weights from scratch. For any query $i$ in a given layer and head, let $A_i = (A_{i,1}, \dots, A_{i,i})$ denote the exact dense causal softmax weights, $S_i \subseteq \{1, \dots, i\}$ the retained key set, and $\epsilon_i = \sum_{j \notin S_i} A_{i,j} \in [0, 1)$ the omitted attention probability mass. Renormalizing softmax over $S_i$ gives sparse weights $\tilde{A}_{i,j} = A_{i,j} / (1 - \epsilon_i)$ for $j \in S_i$ and $0$ otherwise, whose $\ell_1$ deviation from dense attention is exact: 
+
+\begin{equation}
+  n(S+W+R) + Q_r n + T n
+  \label{eq:bb-comparisons}
+\end{equation}
+
+% Original before Walter (m1255):
+% logical score entries per head per layer. The three terms cover sparse
+% attention, routing and tail recomputation. The router computes a
+% rectangular score block and masks future keys before the softmax. With
+% fixed budgets the number of such scores grows linearly in $n$.
+% This count omits tile padding, top-$k$ selection, memory traffic and
+% the rest of the model. It provides neither a latency crossover nor a
+% bound on the measured speedup. The full KV cache also grows with the prompt.
+% Previous active wording before full Walter pass (m1713):
+% The three logical scores are for sparse attention, routing and tail recomputation.
+% In this case, the routing module will compute a rectangular score block and mask
+% future key values from each previous layer prior to the application of the softmax.
+% Since these counts assume that we have fixed budgets for the number of scores
+% produced in each row (or column), as $n$ increases so does the total number of such
+% scores. The counts do not include tile padding, selecting the top $k$ rows or
+% columns, memory traffic and other components of the entire model. Furthermore, since
+% it is an upper limit for the total amount of data stored within the full KV cache
+% that would be required for storing all prompts, the counts provide neither a
+% crossing point for latency nor an upper bound on the observed speedup.
+
+The three terms are sparse attention, routing and the tail we recompute. The router builds a rectangular score block and masks keys from the future before its softmax. Since every budget is fixed, this count grows linearly in $n$. It ignores tile padding, top-$k$ selection, memory traffic and everything outside attention, so it does not predict the measured speedup or where latency crosses over. The KV cache itself still grows with the prompt.
+
+
+
+\subsection{Approximation Error for Fixed Attention Inputs}
+
+% Previous active wording before full Walter pass (m1726):
+% For query $i$ in one layer and head, let $A_i$ denote the dense causal
+% softmax weights, $S_i$ the retained key set, and
+% $\epsilon_i = \sum_{j \notin S_i} A_{i,j}$ the omitted probability mass.
+% For fixed query, key and value vectors, renormalizing over $S_i$ gives
+% $\tilde{A}_{i,j} = A_{i,j} / (1 - \epsilon_i)$ on that set and zero
+% elsewhere. The $\ell_1$ difference follows directly.
+
+For query $i$ in one layer and head, let $A_i$ denote the dense causal softmax weights, $S_i$ the retained key set, and $\epsilon_i = \sum_{j \notin S_i} A_{i,j}$ the omitted probability mass. For $0 \leq \epsilon_i < 1$, renormalizing over $S_i$ for fixed query, key and value vectors gives $\tilde{A}_{i,j} = A_{i,j} / (1 - \epsilon_i)$ on this set and zero elsewhere. Therefore, the $\ell_1$ difference is then immediate.
+
+
 
 \begin{equation}
 \lVert A_i - \tilde{A}_i \rVert_1
@@ -1447,7 +2326,18 @@ Because Bigger Bird~v3 is applied training-free to pretrained dense checkpoints,
 \label{eq:l1-mass-error}
 \end{equation}
 
-Consequently, the Euclidean error between the dense output $o_i = \sum_{j=1}^i A_{i,j} v_j$ and the sparse output $\tilde{o}_i = \sum_{j \in S_i} \tilde{A}_{i,j} v_j$ satisfies
+
+% Original before Walter (m1281):
+% Consequently, the Euclidean error between the dense output $o_i = \sum_{j=1}^i A_{i,j} v_j$ and the sparse output $\tilde{o}_i = \sum_{j \in S_i} \tilde{A}_{i,j} v_j$ satisfies
+% Previous active wording before full Walter pass (m1745):
+% Therefore, if we define the Euclidean difference between the dense output $o_i =
+% \sum_{j=1}^i A_{i,j} v_j$ and the sparse output $\tilde{o}_i = \sum_{j \in S_i}
+% \tilde{A}_{i,j} v_j$ as
+
+When the dense output $o_i =
+\sum_{j=1}^i A_{i,j} v_j$ is compared with the sparse output $\tilde{o}_i = \sum_{j \in S_i}
+\tilde{A}_{i,j} v_j$ via Euclidean difference, 
+their difference is bounded as follows.
 
 \begin{equation}
 \lVert o_i - \tilde{o}_i \rVert_2
@@ -1456,42 +2346,120 @@ Consequently, the Euclidean error between the dense output $o_i = \sum_{j=1}^i A
 \label{eq:l2-output-error}
 \end{equation}
 
-Each architectural component of Bigger Bird~v3 addresses this bound: the $64$ attention sinks and $16{,}384$-token local window capture the structurally persistent attention mass associated with initial sink tokens~\cite{xiao2024streamingllm} and local recency; the per-head content router targets up to $512$ high-mass distant columns to suppress the remaining tail mass $\epsilon_i$; and the exact $256$-token tail enforces $\epsilon_i = 0$ identically at the end of the prompt, eliminating single-layer attention truncation error where answer aggregation occurs.
+% Previous active wording before full Walter pass (m1756):
+% When $\epsilon=0$, the outputs agree for those fixed vectors. This
+% explains why keeping the keys that carry most of a query's attention can
+% preserve its output. It does not give an accuracy guarantee: routing
+% uses an average over late queries, omitted mass can vary across earlier
+% queries, and changes to hidden states can accumulate across layers.
+% The exact tail removes masking error for its current layer inputs.
 
-Original BigBird~\cite{zaheer2020bigbird} established three foundational theoretical results for sparse Transformers: universal approximation of continuous sequence-to-sequence functions via a bidirectional star graph, Turing completeness under arbitrary precision, and a depth lower bound under the Orthogonal Vectors Conjecture (OVC). We apply and discuss these frameworks in relation to BiggerBird~v3 below:
+When $\epsilon_i=0$, the outputs agree for those fixed vectors. This explains why it is possible to keep the key vectors which capture most of a query's attention in order to approximate the original output when omitted mass is small. However, this does not provide a guarantee regarding accuracy because routing uses averages across later queries, missing mass may be different for previous queries, and state information from each layer of the model will continue to accumulate and possibly alter.
 
-\textbf{Universal approximation and causal reachability:}
-The Universal Approximation Theorem established in the original BigBird~\cite{zaheer2020bigbird} applies to bidirectional encoders, while Bigger Bird~v3 operates under a causal decoder mask where early sink tokens cannot attend to future positions. Restricting the target function class to continuous \emph{causal} sequence-to-sequence mappings, v3's $16{,}384$-token sliding window still guarantees full causal reachability between any $j \le i$ in at most $\lceil (i - j) / W \rceil$ hops, satisfying the graph-connectivity requirement for idealized causal universality under unbounded depth, trainable weights, and arbitrary precision \cite{yun2020connections}. In practice, however, universal approximation proofs are existential and rely on specialized multi-hop relay weights. Because v3 runs training-free on frozen, fixed-depth weights optimized for single-hop dense attention, multi-hop propagation through the window alone is unreliable, a theoretical gap confirmed empirically by Table~\ref{tab:v3-ablate} where removing the exact tail (\texttt{exact\_tail = 0}) drops $\sim 127\text{K}$ needle retrieval from $6/6$ to $2/6$, while restoring \texttt{exact\_tail = 256} recovers $6/6$.
-
-\textbf{Depth lower bound (OVC):}
-Outside the final $256$ tokens, Bigger Bird~v3 computes $\mathcal{O}(n)$ inner products per layer. The original BigBird's lower bound~\cite{zaheer2020bigbird} therefore continues to hold for the prefill body: under the Orthogonal Vectors Conjecture, solving simultaneous all-pairs global comparison tasks (such as finding the furthest vector for every token in parallel) requires $\widetilde{\Omega}(n^{1-o(1)})$ layers. For inference queries positioned at the end of the prompt or during generation, however, v3's exact $256$-token tail and exact decode over the retained KV cache bypass this all-pairs bottleneck in $\mathcal{O}(1)$ layers.
-
-\textbf{Turing completeness, precision, and KV eviction:}
-Unlike BigBird's sparse-decoder Turing completeness construction, which required an explicit causal sparse graph and $\mathcal{O}(\sqrt{i})$ intermediate scratchpad steps per tape lookup~\cite{zaheer2020bigbird}, Bigger Bird~v3 retains exact dense attention during autoregressive decode. Under the standard idealized assumptions of unbounded memory and arbitrary numerical precision, exact decode over the full KV cache trivially preserves Turing completeness \cite{perez2019turing}. In deployment, however, two practical constraints strictly reduce the system to a bounded finite-state automaton: BF16 precision bounds addressable state, and enabling optional KV eviction (\texttt{bb\_evict64k} in Table~\ref{tab:r1-evict} or fixed $16\text{K}$--$128\text{K}$ budgets in Experiment~21, Table~\ref{tab:1m-exp21}) discards prefix entries and removes access to an unbounded tape history.
 
 
 \section{Limitations}
 \label{sec:limitations}
 
-The primary evaluation is limited to R1-Distill-Llama-8B on a single H100 GPU, with quality measured through first-token multiple-choice accuracy rather than full autoregressive generation or downstream task completion. Moreover, dense accuracy on Code.Debug and LongBench v2 was close to chance, limiting conclusions on reasoning-quality preservation. Furthermore, nonsignificant accuracy differences do not establish equivalence, and prompts exceeding 130k tokens were middle-truncated, potentially removing task-relevant information. 
 
-The R1 timing protocol used short warmups and a single timed forward per example, limiting the reliability of latency estimates. The exact upstream R1 weight revision was also not recorded in Modal metadata, reducing reproducibility. The near 1M token LongCodeQA pilot covers only 18 of 50 prompts under a separate no-KV-cache protocol, preventing conclusions on end-to-end generation performance at this scale. Similarly, the KV-eviction experiments do not establish long-generation quality, as eviction occurs after first-token logits are computed, nor do they demonstrate peak-memory savings under the evaluated protocol. 
+% Original before Walter (m1300):
+% The primary evaluation is limited to R1-Distill-Llama-8B on a single H100 GPU, with quality measured through first-token multiple-choice accuracy rather than full autoregressive generation or downstream task completion. Moreover, dense accuracy on Code.Debug and LongBench v2 was close to chance, limiting conclusions on reasoning-quality preservation. Furthermore, nonsignificant accuracy differences do not establish equivalence, and prompts exceeding 130k tokens were middle-truncated, potentially removing task-relevant information.
+% Previous active wording before full Walter pass (m1769):
+% The main limitation of the initial evaluation is that it was based solely on R1
+% (Distilled Llama) on one H100 GPU. Quality was assessed by evaluating first-token
+% multiple choice accuracy as opposed to either complete autoregressive generation or
+% completed downstream tasks. In addition, although the code density for both
+% Code.debug and Longbench V2 was very close to chance, this limits what can be
+% concluded regarding preservation of reason-quality. Furthermore, non-significant
+% differences in accuracy across versions of R1 do not indicate equivalent models;
+% similarly, all prompts longer than 130K tokens were truncated mid-stream, thus
+% eliminating relevant task information.
 
-Selecting the $512$ distant routed positions from the mean causal attention probabilities of the final $64$ prompt queries relies on a late-query proxy assumption: that the keys most salient to the end of the prompt cover the long-range context needed by earlier prefill tokens. This assumption aligns well with prompts whose question or instruction appears at the end (the same structural property assumed by our middle-truncation protocol), but can weaken on instruction-first prompts where the final $64$ tokens consist solely of document text. Moreover, because our primary R1 evaluation scores first-token multiple-choice logits without chain-of-thought generation, it does not measure routing drift during extended multi-step decoding, where newly generated reasoning steps may depend on distant facts whose prefix KV representations were constructed without attending to one another during prefill.
+The major constraint with the initial assessment was that it was conducted using R1 (Distilled Llama), on a single H100 GPU. Additionally, quality was evaluated by scoring the first A--D answer token, without evaluating complete autoregressive outputs or downstream task completion. Furthermore, since both arms scored close to chance on Code.Debug and LongBench v2, we can draw only limited conclusions about how well reasoning quality has been preserved. The lack of a significant accuracy difference between dense and sparse attention also does not mean the two are equivalent. Lastly, all test prompts which exceeded 130k tokens were middle-truncated, potentially removing relevant information.
 
-Broadcasting routing indices chosen by the final $64$ prompt queries to earlier prefill tokens is causally valid during inference prefill, where the entire prompt is fixed prior to generation, but cannot be applied unmodified to parallel autoregressive training. Allowing an intermediate token at position $i < n - 64$ to select keys using attention scores from the final $64$ tokens would leak future information backward into next-token predictions at position $i$. Extending Bigger Bird to the sparse-attention training regime noted in Section~\ref{sec:conclusions} will therefore require strictly causal per-query or per-block routing mechanisms.
 
-Finally, the individual contributions of Bigger Bird v3's attention components have not been fully isolated through ablations. Published sparse-attention methods (DSA, LSA, and ZHA) have not been evaluated under the matched protocol, leaving comparative performance unresolved. The earlier IMDb and kernel experiments also use unequal training budgets, incomplete metrics, and single-run estimates, and should therefore be interpreted as developmental evidence rather than definitive architectural comparisons. 
+
+
+% Original before Walter (m1302):
+% The R1 timing protocol used short warmups and a single timed forward per example, limiting the reliability of latency estimates. The exact upstream R1 weight revision was also not recorded in Modal metadata, reducing reproducibility. The near 1M token LongCodeQA pilot covers only 18 of 50 prompts under a separate no-KV-cache protocol, preventing conclusions on end-to-end generation performance at this scale. Similarly, the KV-eviction experiments do not establish long-generation quality, as eviction occurs after first-token logits are computed, nor do they demonstrate peak-memory savings under the evaluated protocol.
+% Previous active wording before full Walter pass (m1782):
+% In terms of time-based metrics using the same R1 protocol described above, each
+% example had a relatively short warmup and only one forward pass was timed, which may
+% limit the usefulness of the results obtained from this metric due to potential
+% unreliability of these latency measures. Additionally, the Modal metadata did not
+% record the exact revision made to the original R1 weights which reduced overall
+% reproducibility. Although the LongcodeQA pilot utilized nearly 1 million tokens, it
+% only addressed eighteen out of fifty prompts under an alternate no-KV-cache regime,
+% thus making it difficult to make any claims about generation performance in a
+% complete pipeline fashion. Similar issues exist with respect to demonstrating
+% long-generation quality for the KV eviction experiments since evictions occur before
+% computation of first-token logit values and thus cannot provide evidence of memory
+% savings while operating at maximum utilization for the specified protocol.
+
+Regarding the time-based metrics utilizing the same R1 protocol as shown previously, the arms were warmed at 20,000 and 20,001 tokens, and each example had one timed forward pass. First-use specialization may therefore affect latency estimates. Further, because the Modal metadata could not document the exact upstream revision of the R1 model weights, overall reproducibility is lessened. The LongCodeQA pilot demonstrated that even though nearly 1 million tokens were used, it only provided data regarding eighteen of fifty prompt scenarios for an alternate non-KV cache regime; consequently, we have limited ability to report on performance characteristics for full-pipeline generation. We face similar challenges when evaluating the demonstration of long-generation quality for our KV eviction experiments, since evictions occur after the prefill attention outputs used for first-token logits are fixed. The measured peak allocation also increased under the tested eviction protocol.
+
+
+
+% Previous active wording before full Walter pass (m1795):
+% The router uses the last 64 prompt queries to choose keys for earlier
+% positions. On prompts that end in document text, those queries may
+% be poor proxies for the instruction. Appending tokens may change how
+% earlier positions are represented, so an earlier cache cannot in
+% general substitute for recomputing the longer prompt. Training on
+% next-token predictions at every position would require choosing each
+% route from the prefix visible at that position.
+
+The router uses the last 64 prompt queries to choose keys for earlier
+positions. On prompts that end in document text, those queries may
+be poor proxies for the instruction. Appending tokens may change how
+earlier positions are represented, so an earlier cache cannot in
+general substitute for recomputing the longer prompt. Training on
+next-token predictions at every position would require choosing each
+route from the prefix visible at that position.
+
+
+
+
+% Original before Walter (m1312):
+% Finally, the individual contributions of Bigger Bird v3's attention components have not been fully isolated through ablations. Published sparse-attention methods (DSA, LSA, and ZHA) have not been evaluated under the matched protocol, leaving comparative performance unresolved. The earlier IMDb and kernel experiments also use unequal training budgets, incomplete metrics, and single-run estimates, and should therefore be interpreted as developmental evidence rather than definitive architectural comparisons.
+% Previous active wording before full Walter pass (m1806):
+% The individual effects of Bigger Bird v3's attention mechanisms were not separately
+% identified using ablation. Sparse-Attention models published to date (DSA, LSA,
+% ZHA), have not yet been compared using the same protocol for evaluation. The
+% previous evaluations on IMDb and kernels also have an imbalance in training budget
+% size; they do not measure all needed metrics; and results from those experiments
+% represent single run estimates so these results should be considered as preliminary
+% architectural assessments instead of direct comparisons.
+
+The specific impact of each of Bigger Bird v3's four attention components has not been fully isolated by ablation; the exact-tail tuning study tests one component. As of this writing, we have not compared DSA, LSA or ZHA under our matched protocol. The earlier IMDb and kernel studies used uneven training budgets, single runs, and incomplete metric fields.
+
+
 
 \section{Conclusions and Recommendations}
 \label{sec:conclusions}
-Bigger Bird v3 is a context-aware sparse-prefill method for long-context decoder inference. On the matched H100 R1 suite, it remains close to dense multiple-choice accuracy while improving prefill on longer prompts. Next steps are completing the remaining 1M LongCodeQA prompts, longer-generation and
-eviction quality tests, sparse-attention training, and matched comparisons against recent inference-time sparse methods.
 
-Together, these results suggest that attention routing can substantially reduce long-context prefill cost while keeping pooled accuracy close to dense attention, though the accuracy gap and limited 1M-prompt pilot leave quality at larger contexts to be tested.
+% Previous active wording before full Walter pass (m1817):
+% Across the R1 runs, Bigger Bird answered 407 of 1{,}178 questions correctly. Dense
+% attention answered 416. Bigger Bird cut average prefill time on three of the five
+% subsets, and dense was faster on the two shorter buckets. The 18-prompt Nemotron
+% pilot tells us what this could mean for longer inputs: a much shorter wait for the
+% first answer. The remaining LongCodeQA prompts, longer generations, and matched
+% runs with recent sparse methods are the next checks. To use the same idea during
+% training, we would need a router that only sees the prefix available at each
+% prediction position.
+
+Across the R1 runs, Bigger Bird answered 407 of 1{,}178 questions correctly. Dense
+attention answered 416. Bigger Bird cut average prefill time on three of the five
+subsets, and dense was faster on the two shorter buckets. The 18-prompt Nemotron
+pilot measured a much shorter wait for the first answer on those longer inputs. The remaining LongCodeQA prompts, longer generations, and matched
+runs with recent sparse methods are the next checks. To use the same idea during
+training, we would need a router that only sees the prefix available at each
+prediction position.
+
 
 
 \clearpage
+\phantomsection
 \addcontentsline{toc}{section}{References}
 \bibliographystyle{IEEEtranN}
 \bibliography{references}

@@ -20,6 +20,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from eval.imdb.dataset import build_imdb_dataset
+from patches.original_patches.patched_model import classification_forward
 from patches.original_patches.runner import run_experiment
 
 from config_schema.imdb.data import DataConfig
@@ -75,8 +76,41 @@ MODEL_NAMES = {
     15: "google/bigbird-roberta-base",
 }
 
-EXPERIMENT_CONFIGS = OmegaConf.load(CONFIG_DIR / "experiments.yaml")
+_experiment_yaml = OmegaConf.load(CONFIG_DIR / "experiments.yaml").experiments
+EXPERIMENT_CONFIGS = {
+    num: (
+        config.name,
+        globals()[config.model] if config.model is not None else None,
+        OmegaConf.to_container(config.params, resolve=True),
+    )
+    for num, config in _experiment_yaml.items()
+}
 COMPUTE_CONFIGS = OmegaConf.load(CONFIG_DIR / "compute.yaml")
+
+class DenseEncoderClassifier(nn.Module):
+    """Dense counterpart to the mean-pooled BART encoder prototypes."""
+
+    def __init__(self, base_model):
+        super().__init__()
+        self.model = base_model
+
+    @property
+    def config(self):
+        return self.model.config
+
+    @property
+    def supports_gradient_checkpointing(self):
+        return self.model.supports_gradient_checkpointing
+
+    def gradient_checkpointing_enable(self, **kwargs):
+        self.model.gradient_checkpointing_enable(**kwargs)
+
+    def gradient_checkpointing_disable(self):
+        self.model.gradient_checkpointing_disable()
+
+    def forward(self, input_ids=None, attention_mask=None, labels=None):
+        return classification_forward(self.model, input_ids, attention_mask, labels)
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -113,6 +147,8 @@ Examples:
     parser.add_argument("--accum", type=int, help="Override gradient accumulation")
     parser.add_argument("--epochs", type=int, help="Override epochs")
     parser.add_argument("--lr", type=float, default=3e-5, help="Learning rate")
+    parser.add_argument("--encoder-baseline", action="store_true",
+                       help="For exp 0, use the same mean-pooled BART encoder classifier as exp 1–7.")
     parser.add_argument("--fixed-length", action="store_true",
                        help="Pad all sequences to max_length (stress full context window)")
     parser.add_argument("--grad-checkpoint", action="store_true",
@@ -137,10 +173,9 @@ Examples:
             print(f"  Epochs: {cfg['epochs']}")
         print("=" * 70)
         print("\nExperiments:")
-        for num, exp_cfg in EXPERIMENT_CONFIGS.items():
+        for num, (exp_name, _, params) in EXPERIMENT_CONFIGS.items():
             label = " [BASELINE]" if num == 0 else ""
-            params = OmegaConf.to_container(exp_cfg.params, resolve=True)
-            print(f"  {num}: {exp_cfg.name}{label} ({params})")
+            print(f"  {num}: {exp_name}{label} ({params})")
         return
     
     if args.exp is None:
@@ -148,8 +183,10 @@ Examples:
     if not args.size:
         parser.error("--size is required (unless using --list)")
     
-    # Get compute config
-    compute = OmegaConf.load(CONFIG_DIR / "compute" / f"{args.size}.yaml")
+    if args.encoder_baseline and args.exp != 0:
+        parser.error("--encoder-baseline requires --exp 0")
+
+    compute = OmegaConf.to_container(COMPUTE_CONFIGS[args.size], resolve=True)
     
     # Apply overrides
     if args.train_samples: compute["train_samples"] = args.train_samples
@@ -160,9 +197,9 @@ Examples:
     if args.epochs: compute["epochs"] = args.epochs
     
     # Get experiment config
-    exp_name = EXPERIMENT_CONFIGS[args.exp].name
-    ModelClass = EXPERIMENT_CONFIGS[args.exp].model
-    model_params = EXPERIMENT_CONFIGS[args.exp].params
+    exp_name, ModelClass, model_params = EXPERIMENT_CONFIGS[args.exp]
+    if args.encoder_baseline:
+        exp_name = "exp_0_dense_encoder_matched"
 
     print(f"\n{'='*70}")
     print(f"Running: {exp_name}" + (" [BASELINE - full dense attention]" if args.exp == 0 else ""))
@@ -193,7 +230,9 @@ Examples:
         print("Gradient checkpointing: ENABLED (saves ~30% memory)\n")
     
     # Baseline: use unpatched model directly
-    if ModelClass is None:
+    if args.encoder_baseline:
+        model = DenseEncoderClassifier(base_model)
+    elif ModelClass is None:
         model = base_model
     elif args.exp == 15:
         # Proper BiggerBird: context_len should match compute max_length
@@ -238,6 +277,7 @@ Examples:
             "train_samples": compute["train_samples"],
             "seq_length": compute["max_length"],
             "fixed_length": use_fixed,
+            "encoder_baseline": args.encoder_baseline,
         },
         save_weights=args.save_weights,
     )

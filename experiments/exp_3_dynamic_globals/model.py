@@ -3,11 +3,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 from transformers.models.bart.modeling_bart import BartAttention
 
-from kernels import should_use_train_kernel, should_use_triton
-from patches.original_patches.patched_model import classification_forward
+from patches.original_patches.patched_model import bart_key_padding_mask, classification_forward
 from sparse_attn_utils import (
     dense_self_attention,
-    gather_attention_triton_or_none,
     token_mask_1d,
 )
 
@@ -44,6 +42,7 @@ class DynamicGlobalAttention(BartAttention):
         use_cache=False,
         **kwargs,
     ):
+        attention_mask = bart_key_padding_mask(attention_mask)
         is_cross_attention = key_value_states is not None
         bsz, tgt_len, _ = hidden_states.size()
 
@@ -70,34 +69,18 @@ class DynamicGlobalAttention(BartAttention):
         else:
             global_scores = self.global_gate(hidden_states).squeeze(-1)
             if token_mask is not None:
-                global_scores = global_scores.masked_fill(~token_mask, -1e9)
+                global_scores = global_scores.masked_fill(~token_mask, torch.finfo(global_scores.dtype).min)
             g = min(self.num_globals, src_len)
-            _, global_idx = torch.topk(global_scores, k=g, dim=-1)
+            global_bias, global_idx = torch.topk(global_scores, k=g, dim=-1)
             global_bh = global_idx.unsqueeze(1).expand(bsz, self.num_heads, g).reshape(BH, g)
 
             half = self.window_size // 2
             w = min(self.window_size, src_len)
 
-            # Inference fast path: merge globals + window into one gathered key set.
-            # exp_3's sparse branch divides scores by sqrt(d) on top of the pre-scaled
-            # Q, so pass scale=head_dim**-0.5 to stay equivalent to the PyTorch path.
-            if should_use_triton(self.use_triton, Q, training=self.training) or (
-                self.training and should_use_train_kernel(self.use_triton, Q)
-            ):
-                q_pos_k = torch.arange(tgt_len, device=Q.device).view(1, -1, 1)
-                col_off_k = torch.arange(w, device=Q.device).view(1, 1, -1) - half
-                win_pos_k = (q_pos_k + col_off_k).clamp(0, src_len - 1).expand(BH, -1, -1)
-                g_pos_k = global_bh.unsqueeze(1).expand(-1, tgt_len, -1)
-                token_idx = torch.cat([g_pos_k, win_pos_k], dim=-1)
-                out = gather_attention_triton_or_none(
-                    Q, K, V, token_idx, attention_mask, bsz, self.num_heads,
-                    self.use_triton, self.training, scale=self.head_dim ** -0.5,
-                )
-                if out is not None:
-                    attn_output = out.view(bsz, self.num_heads, tgt_len, self.head_dim).transpose(1, 2).reshape(
-                        bsz, tgt_len, self.embed_dim
-                    )
-                    return (self.out_proj(attn_output), None)
+            # The gate's selected scores bias the global logits. Autograd
+            # can train those scores even though the hard indices are discrete.
+            # The gather kernel does not accept a per-key additive bias.
+            global_bias = global_bias[:, None, :].expand(bsz, self.num_heads, g).reshape(BH, 1, g)
 
             bh = torch.arange(BH, device=Q.device).view(BH, 1)
             K_g = K[bh, global_bh, :]
@@ -108,22 +91,30 @@ class DynamicGlobalAttention(BartAttention):
             K_win = K_pad.unfold(1, w, 1)[:, :tgt_len].transpose(-1, -2)
             V_win = V_pad.unfold(1, w, 1)[:, :tgt_len].transpose(-1, -2)
 
-            scores_g = torch.einsum("btd,bgd->btg", Q, K_g) / (self.head_dim ** 0.5)
-            scores_w = torch.einsum("btd,btwd->btw", Q, K_win) / (self.head_dim ** 0.5)
+            scores_g = torch.einsum("btd,bgd->btg", Q, K_g) + global_bias
+            scores_w = torch.einsum("btd,btwd->btw", Q, K_win)
             scores = torch.cat([scores_g, scores_w], dim=-1)
 
+            q_pos = torch.arange(tgt_len, device=Q.device).view(1, -1, 1)
+            col_off = torch.arange(w, device=Q.device).view(1, 1, -1) - half
+            win_pos = q_pos + col_off
+            win_valid = (win_pos >= 0) & (win_pos < src_len)
+            # A global key already visible in the local window needs one slot.
+            offset = global_bh[:, None, :] - (q_pos - half)
+            in_window = (offset >= 0) & (offset < w)
+            overlap_slots = torch.where(in_window, offset, w)
+            overlap = torch.zeros((BH, tgt_len, w + 1), device=Q.device, dtype=torch.bool)
+            overlap.scatter_(2, overlap_slots, True)
+            win_valid = win_valid & ~overlap[..., :w]
+            global_valid = torch.ones((BH, tgt_len, g), device=Q.device, dtype=torch.bool)
             if token_mask is not None:
-                g_pos = global_bh.unsqueeze(1).expand(-1, tgt_len, -1)
-                q_pos = torch.arange(tgt_len, device=Q.device).view(1, -1, 1)
-                col_off = torch.arange(w, device=Q.device).view(1, 1, -1) - half
-                win_pos = (q_pos + col_off).clamp(0, src_len - 1)
-                key_pos = torch.cat([g_pos, win_pos.expand(BH, -1, -1)], dim=-1)
-                am = token_mask.unsqueeze(1).unsqueeze(1).expand(bsz, self.num_heads, tgt_len, src_len)
-                am = am.reshape(BH, tgt_len, src_len)
-                allowed = torch.gather(am, 2, key_pos)
-                scores = scores.masked_fill(~allowed, -1e9)
+                valid_keys = token_mask.repeat_interleave(self.num_heads, dim=0)
+                global_valid = global_valid & valid_keys.gather(1, global_bh)[:, None, :]
+                win_valid = win_valid & valid_keys[:, win_pos[0].clamp(0, src_len - 1)]
+            allowed = torch.cat([global_valid, win_valid.expand(BH, -1, -1)], dim=-1)
+            scores = scores.masked_fill(~allowed, torch.finfo(scores.dtype).min)
 
-            attn = F.softmax(scores, dim=-1)
+            attn = F.softmax(scores, dim=-1).masked_fill(~allowed, 0)
             attn = F.dropout(attn, p=self.dropout, training=self.training)
             attn_g, attn_w = attn.split([g, w], dim=-1)
             out = torch.einsum("btg,bgd->btd", attn_g, V_g) + torch.einsum("btw,btwd->btd", attn_w, V_win)
