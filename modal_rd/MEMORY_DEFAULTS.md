@@ -12,6 +12,9 @@ transformers 5.15.1, R1-Distill-Llama-8B BF16, `modal_rd.eval_niah`, `--warm fir
 | B `--mlp-chunk 8192` | **on** | exact; now also chunks RMSNorm (this PR) |
 | In-place RoPE (this PR) | always on (code path) | bit-identical |
 | `--cpu-embed` (this PR) | **on** | bit-identical, −1.05 GB, ~free |
+| Strided kernel output (PR #24) | always on (code path) | exact, −0.41 GB at ~127K (see "Attention-output savers") |
+| `--inplace-residual` | **on** | exact, −1.05 GB at ~127K |
+| `del q` before `o_proj` | always on (code path) | exact, −0.49 GB at ~127K with `--inplace-residual` |
 | C `kv_evict` | **on**, `evict_pool=8`, `evict_keep=16384` | ~127K: single NIAH 20/20 (same as no eviction), peak 38.1 → 26.3 GB, decode ~2× faster |
 | D `--kv-int8` | **off** (opt-in) | only −1.6 GB once C is on, decode +29%, not lossless |
 
@@ -22,13 +25,13 @@ Local (A100/H100, model under `$SCRATCH/models`):
 ```bash
 python -m modal_rd.eval_niah --arm vs \
   --attn '{"sink":64,"window":16384,"vertical":512,"exact_tail":256,"kv_evict":true,"evict_pool":8,"evict_keep":16384}' \
-  --mlp-chunk 8192 --cpu-embed --bytes 512000 --n 10 --tag default_127k
+  --mlp-chunk 8192 --cpu-embed --inplace-residual --bytes 512000 --n 10 --tag default_127k
 ```
 
 Modal:
 
 ```bash
-modal run modal_rd/app.py --module modal_rd.eval_niah --args "--arm vs --attn '{\"sink\":64,\"window\":16384,\"vertical\":512,\"exact_tail\":256,\"kv_evict\":true,\"evict_pool\":8,\"evict_keep\":16384}' --mlp-chunk 8192 --cpu-embed --bytes 512000 --n 10 --tag default_127k"
+modal run modal_rd/app.py --module modal_rd.eval_niah --args "--arm vs --attn '{\"sink\":64,\"window\":16384,\"vertical\":512,\"exact_tail\":256,\"kv_evict\":true,\"evict_pool\":8,\"evict_keep\":16384}' --mlp-chunk 8192 --cpu-embed --inplace-residual --bytes 512000 --n 10 --tag default_127k"
 ```
 
 Memory-first variant (only if the default does not fit): add `--kv-int8`.
@@ -131,6 +134,29 @@ Profiling the allocator trace at the 65K T1 + INT8 peak showed ~5.7 GB of non-we
   on **30/30**; BF16 peak 23.29 → 21.81 GB.
 - With all savers, **~127K now fits on 40 GB even without eviction** (38.11 GB, 20/20); previously the 127K config
   needed ~48 GB (Modal H100 numbers).
+
+## Attention-output savers at ~127K (Dec 2026)
+
+One Trillium H100 80GB, torch 2.14.1, triton 3.6.0, transformers 5.18.0, Slurm job 1488851. Frozen config: the default
+attention config above with eviction, `--mlp-chunk 8192 --cpu-embed`, `--bytes 512000` (127,658 tokens), depth .5, n=3,
+`--warm none`. `modal_rd/mem_ablation.py` rebuilds the earlier code states by patching the current code from outside,
+so every row runs the same source and prompts (`sbatch --partition=debug scripts/mem_ablation_trillium.sbatch`).
+
+| Code state | peak allocated | Δ |
+|---|---:|---:|
+| before PR #24: contiguous `[H, n, d]` kernel output, copied by the reshape for `o_proj` | 26.169 GB | — |
+| strided kernel output (PR #24) | 25.764 GB | −0.405 |
+| + `del q` (Q freed before `o_proj`) | 25.422 GB | −0.342 |
+| strided output + `--inplace-residual` | 24.718 GB | −1.046 vs strided |
+| **strided output + `--inplace-residual` + `del q` (new default)** | **24.227 GB** | **−0.491** vs previous row; −1.942 vs first |
+
+- All five states generate identical token ids on all 3 prompts (3/3 exact); peaks vary ≤ 0.008 GB across prompts.
+- Before `del q`, `RDAttention.forward` kept Q (`[H, n, d]`, 1.05 GB at 127K) alive while `o_proj` allocated its
+  output, so the strided output alone only removed part of the attention-layer peak. Freeing Q matters more once
+  `--inplace-residual` has removed the residual-stream copies (−0.34 → −0.49 GB).
+- Locally (1660, 2 synthetic layers, 65K) the attention-layer peak goes 6.56 → 6.06 → 5.58 `[n, 4096]` tensors over the
+  same three code states, but there the chunked MLP's fixed ~0.7 GB scratch is the overall peak, so short prompts gain
+  little.
 
 ## Further memory improvements
 

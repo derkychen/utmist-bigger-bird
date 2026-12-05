@@ -12,6 +12,7 @@ length), then times the same prompts.
 """
 import argparse
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -29,7 +30,7 @@ from modal_rd.mlp_chunk import install_chunked_mlp
 from modal_rd.niah import MODEL_PATH, load_tokenizer, prepare_task
 from modal_rd.model_config import MAX_CONTEXT, model_metadata, tokenize_prompt
 
-RESULTS = Path("/vol/results")
+RESULTS = Path(os.environ.get("BB_RESULTS", "/vol/results"))   # Trillium: $SCRATCH/... (no /vol)
 
 
 def parse_layers(spec):

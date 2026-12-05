@@ -75,7 +75,7 @@ modal run modal_rd/app.py --module modal_rd.kernelcheck
 **NIAH at ~127K with the default (memory-saving) config:**
 
 ```bash
-modal run modal_rd/app.py --module modal_rd.eval_niah --args "--arm vs --attn '{\"sink\":64,\"window\":16384,\"vertical\":512,\"exact_tail\":256,\"kv_evict\":true,\"evict_pool\":8,\"evict_keep\":16384}' --mlp-chunk 8192 --cpu-embed --bytes 512000 --n 10 --tag default_127k"
+modal run modal_rd/app.py --module modal_rd.eval_niah --args "--arm vs --attn '{\"sink\":64,\"window\":16384,\"vertical\":512,\"exact_tail\":256,\"kv_evict\":true,\"evict_pool\":8,\"evict_keep\":16384}' --mlp-chunk 8192 --cpu-embed --inplace-residual --bytes 512000 --n 10 --tag default_127k"
 ```
 
 Dense baseline: same command with `--arm dense_rd` and no `--attn`. Other knobs: `--task niah_multikey_1` (and other RULER
@@ -92,7 +92,7 @@ SCRATCH=~/scratch python -m experiments.exp_20_sota_long_context.report --tag h1
 ```
 
 **Local GPU (A100/H100, model under `$SCRATCH/models`):** drop the `modal run ... --args` wrapper and call the module
-directly, e.g. `python -m modal_rd.eval_niah --arm vs --attn '{...}' --mlp-chunk 8192 --cpu-embed --bytes 512000 --n 10 --tag x`.
+directly, e.g. `python -m modal_rd.eval_niah --arm vs --attn '{...}' --mlp-chunk 8192 --cpu-embed --inplace-residual --bytes 512000 --n 10 --tag x`.
 
 **Tests:** `pytest tests/test_rd_attention_gqa.py tests/test_kv_evict.py tests/test_kv_int8.py tests/test_mlp_chunk.py tests/test_exact_memory_savers.py`
 (run them on a CUDA GPU; only some pass on CPU, e.g. `test_exact_memory_savers.py`).
